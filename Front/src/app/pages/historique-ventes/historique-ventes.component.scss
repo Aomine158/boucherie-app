@@ -1,0 +1,48 @@
+.history-metric {
+  border: 1px solid #eceef1;
+}
+
+.history-metric-icon {
+  display: inline-flex;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex: 0 0 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border-radius: 0.6rem;
+  font-size: 1.4rem;
+}
+
+.history-metric-icon.revenue,
+.history-metric-icon.average {
+  color: #696cff;
+  background: #eeeeff;
+}
+
+.history-metric-icon.validated {
+  color: #71dd37;
+  background: #e8fadf;
+}
+
+.history-table th {
+  white-space: nowrap;
+}
+
+.history-table td {
+  min-width: 5.5rem;
+}
+
+.sale-number {
+  color: #566a7f;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.history-detail-modal {
+  z-index: 1055;
+}
+
+.history-detail-backdrop {
+  z-index: 1050;
+}
+

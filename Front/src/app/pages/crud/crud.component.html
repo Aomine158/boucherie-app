@@ -1,0 +1,161 @@
+<!-- En-tete de page -->
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+  <h4 class="fw-bold mb-0">
+    <span class="text-muted fw-light">Gestion /</span>
+    <i class="bx {{ config.icon }} ms-1"></i> {{ config.title }}
+  </h4>
+  <button *ngIf="!config.readOnly" type="button" class="btn btn-primary" (click)="ouvrirAjout()">
+    <i class="bx bx-plus me-1"></i> Ajouter {{ config.singulier }}
+  </button>
+</div>
+
+<!-- Message de succes / erreur -->
+<div *ngIf="message" class="alert alert-dismissible" [ngClass]="'alert-' + message.type" role="alert">
+  {{ message.texte }}
+  <button type="button" class="btn-close" aria-label="Fermer" (click)="fermerMessage()"></button>
+</div>
+
+<!-- Recherche (Produits) -->
+<div class="card mb-4" *ngIf="config.recherche">
+  <div class="card-body">
+    <h6 class="mb-3"><i class="bx bx-search-alt me-1"></i> Recherche de produits</h6>
+    <div class="row g-3">
+      <div class="col-md-4">
+        <label class="form-label" for="rech-prefixe">Le nom commence par</label>
+        <input id="rech-prefixe" type="text" class="form-control" placeholder="ex. ba"
+               [(ngModel)]="rech.prefixe" (keyup.enter)="rechercher()" />
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label" for="rech-min">Prix min</label>
+        <input id="rech-min" type="number" class="form-control" [(ngModel)]="rech.prixMin" />
+      </div>
+      <div class="col-6 col-md-2">
+        <label class="form-label" for="rech-max">Prix max</label>
+        <input id="rech-max" type="number" class="form-control" [(ngModel)]="rech.prixMax" />
+      </div>
+      <div class="col-md-4 d-flex align-items-end gap-2">
+        <button type="button" class="btn btn-primary" (click)="rechercher()">
+          <i class="bx bx-search me-1"></i> Rechercher
+        </button>
+        <button type="button" class="btn btn-outline-secondary" (click)="reinitialiser()">Tout afficher</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Tableau -->
+<div class="card">
+  <div class="card-header d-flex flex-wrap gap-2 justify-content-between align-items-center">
+    <h5 class="mb-0">Liste ({{ lignesFiltrees.length }})</h5>
+    <input type="text" class="form-control w-auto" placeholder="Filtrer la liste…"
+           [(ngModel)]="filtre" (ngModelChange)="page = 1" />
+  </div>
+
+  <div class="table-responsive text-nowrap">
+    <table class="table table-hover">
+      <thead>
+        <tr>
+          <th>N°</th>
+          <th *ngFor="let champ of config.fields">{{ champ.label }}</th>
+          <th *ngIf="!config.readOnly" class="text-end">Actions</th>
+        </tr>
+      </thead>
+      <tbody class="table-border-bottom-0">
+        <tr *ngIf="chargement">
+          <td [attr.colspan]="config.fields.length + (config.readOnly ? 1 : 2)" class="text-center py-4">
+            <span class="spinner-border spinner-border-sm me-2"></span> Chargement…
+          </td>
+        </tr>
+        <tr *ngIf="!chargement && lignesFiltrees.length === 0">
+          <td [attr.colspan]="config.fields.length + (config.readOnly ? 1 : 2)" class="text-center text-muted py-4">Aucune donnée.</td>
+        </tr>
+        <tr *ngFor="let ligne of lignesPage">
+          <td><span class="badge bg-label-primary">{{ ligne[config.idKey] }}</span></td>
+          <td *ngFor="let champ of config.fields">
+            <span *ngIf="champ.key === 'statut'; else texteSimple" class="badge" [ngClass]="classeStatut(ligne[champ.key])">
+              {{ afficher(ligne, champ) }}
+            </span>
+            <ng-template #texteSimple>{{ afficher(ligne, champ) }}</ng-template>
+          </td>
+          <td *ngIf="!config.readOnly" class="text-end">
+            <button type="button" class="btn btn-sm btn-icon btn-outline-primary me-1"
+                    title="Modifier" (click)="ouvrirModification(ligne)">
+              <i class="bx bx-edit-alt"></i>
+            </button>
+            <button type="button" class="btn btn-sm btn-icon btn-outline-danger"
+                    title="Supprimer" (click)="supprimer(ligne)">
+              <i class="bx bx-trash"></i>
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <div class="card-footer d-flex justify-content-between align-items-center" *ngIf="nbPages > 1">
+    <small class="text-muted">Page {{ page }} / {{ nbPages }}</small>
+    <div class="btn-group">
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page === 1"
+              (click)="page = page - 1">Précédent</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page === nbPages"
+              (click)="page = page + 1">Suivant</button>
+    </div>
+  </div>
+</div>
+
+<!-- Fenetre modale : ajout / modification -->
+<ng-container *ngIf="formulaireOuvert">
+  <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-dialog-centered" role="document">
+      <form class="modal-content" #formulaire="ngForm" (ngSubmit)="enregistrer()">
+        <div class="modal-header">
+          <h5 class="modal-title">
+            {{ idEnEdition === null ? 'Ajouter ' + config.singulier : 'Modifier l’élément n°' + idEnEdition }}
+          </h5>
+          <button type="button" class="btn-close" aria-label="Fermer" (click)="fermer()"></button>
+        </div>
+
+        <div class="modal-body">
+          <div class="mb-3" *ngFor="let champ of config.fields">
+            <label class="form-label" [attr.for]="'champ-' + champ.key">
+              {{ champ.label }} <span class="text-danger" *ngIf="champ.required">*</span>
+            </label>
+
+            <ng-container [ngSwitch]="champ.type">
+              <select *ngSwitchCase="'select'" class="form-select" [id]="'champ-' + champ.key"
+                      [name]="champ.key" [(ngModel)]="donnees[champ.key]" [required]="!!champ.required">
+                <option [ngValue]="null">— Choisir —</option>
+                <option *ngFor="let option of optionsChamps[champ.key]" [ngValue]="option.value">
+                  {{ option.label }}
+                </option>
+              </select>
+
+              <input *ngSwitchCase="'number'" type="number" class="form-control" [id]="'champ-' + champ.key"
+                     [name]="champ.key" [(ngModel)]="donnees[champ.key]" [required]="!!champ.required"
+                     [attr.step]="champ.step || '1'"
+                     [readonly]="!!champ.readOnlyOnEdit && idEnEdition !== null" />
+              <small *ngIf="champ.readOnlyOnEdit && idEnEdition !== null" class="form-text text-muted">
+                Le stock est géré dans la page Approvisionnements et par les ventes.
+              </small>
+
+              <input *ngSwitchCase="'date'" type="date" class="form-control" [id]="'champ-' + champ.key"
+                     [name]="champ.key" [(ngModel)]="donnees[champ.key]" [required]="!!champ.required" />
+
+              <input *ngSwitchDefault type="text" class="form-control" [id]="'champ-' + champ.key"
+                     [name]="champ.key" [(ngModel)]="donnees[champ.key]" [required]="!!champ.required" />
+            </ng-container>
+          </div>
+        </div>
+
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" (click)="fermer()">Annuler</button>
+          <button type="submit" class="btn btn-primary" [disabled]="formulaire.invalid || envoiEnCours">
+            <span *ngIf="envoiEnCours" class="spinner-border spinner-border-sm me-1"></span>
+            Enregistrer
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div class="modal-backdrop fade show"></div>
+</ng-container>

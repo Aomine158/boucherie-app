@@ -1,0 +1,23 @@
+.table {
+  min-width: 58rem;
+}
+
+.preview-box {
+  background: #e8fadf;
+}
+
+.preview-box.preview-error {
+  background: #fff0e8;
+}
+
+.modal-backdrop {
+  z-index: 1050;
+}
+
+.modal {
+  z-index: 1055;
+}
+
+#fichier-excel.visually-hidden {
+  width: 1px;
+}

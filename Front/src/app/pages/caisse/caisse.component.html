@@ -1,0 +1,184 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+  <div>
+    <h4 class="fw-bold mb-1"><i class="bx bx-receipt me-1"></i> Enregistrement des ventes à la caisse</h4>
+    <p class="text-muted mb-0">Sélectionnez les articles, vérifiez le ticket, puis encaissez.</p>
+  </div>
+  <a routerLink="/ventes" class="btn btn-outline-primary"><i class="bx bx-history me-1"></i> Historique des ventes</a>
+</div>
+
+<div *ngIf="erreur" class="alert alert-danger" role="alert">{{ erreur }}</div>
+<div *ngIf="!chargement && produitsStockFaibles.length" class="alert alert-warning" role="status">
+  <strong>Articles sous le seuil de 5 kg ou de 5 pièces :</strong>
+  <ul class="mb-0 mt-1">
+    <li *ngFor="let produit of produitsStockFaibles">
+      {{ produit.designation }} — {{ produit.quantiteStock }} {{ produit.uniteMesure === 'KG' ? 'kg' : 'pièce(s)' }}
+      <span *ngIf="estEpuise(produit)"> (épuisé, indisponible à la vente)</span>
+    </li>
+  </ul>
+</div>
+<div *ngIf="!stockSuffisant && panier.length" class="alert alert-warning" role="alert">
+  Quantité demandée supérieure au stock disponible pour un ou plusieurs articles.
+</div>
+
+<div class="row g-4">
+  <section class="col-lg-7" aria-label="Catalogue des articles">
+    <div class="card h-100 catalogue-card">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h5 class="mb-0">Articles disponibles</h5>
+        <input class="form-control search-input" type="search" placeholder="Rechercher un article…"
+               aria-label="Rechercher un article" [(ngModel)]="recherche" />
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr><th>Article</th><th>Prix unitaire</th><th>Disponible</th><th></th></tr>
+          </thead>
+          <tbody>
+            <tr *ngIf="chargement"><td colspan="4" class="text-center py-4">Chargement des articles…</td></tr>
+            <tr *ngIf="!chargement && !produitsFiltres.length"><td colspan="4" class="text-center text-muted py-4">Aucun article trouvé.</td></tr>
+            <tr *ngFor="let produit of produitsFiltres" [class.table-danger]="stockFaible(produit)">
+              <td class="fw-semibold" [class.text-danger]="stockFaible(produit)">{{ produit.designation }}</td>
+              <td>{{ formatMontant(produit.prix) }} / {{ produit.uniteMesure === 'KG' ? 'kg' : 'pièce' }}</td>
+              <td class="fw-semibold" [class.text-danger]="stockFaible(produit)">
+                {{ produit.quantiteStock }} {{ produit.uniteMesure === 'KG' ? 'kg' : 'pièce(s)' }}
+                <span *ngIf="stockFaible(produit)" class="badge bg-label-danger ms-1">
+                  {{ estEpuise(produit) ? 'Épuisé' : 'Stock faible' }}
+                </span>
+              </td>
+              <td class="text-end">
+                <div class="quantity-control">
+                  <button class="btn btn-sm btn-outline-secondary" type="button"
+                          [disabled]="!lignePanier(produit)"
+                          (click)="diminuer(produit)" aria-label="Diminuer {{ produit.designation }}">
+                    <i class="bx bx-minus"></i>
+                  </button>
+                  <span class="quantity-count">{{ afficherQuantitePanier(produit) }}</span>
+                  <button class="btn btn-sm btn-primary" type="button" [disabled]="estEpuise(produit)"
+                          (click)="ajouter(produit)" aria-label="Ajouter {{ produit.designation }}">
+                    <i class="bx bx-plus"></i>
+                  </button>
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </section>
+
+  <section class="col-lg-5" aria-label="Récapitulatif de la vente">
+    <div class="card ticket-card">
+      <div class="card-header"><h5 class="mb-0">Ticket en cours</h5></div>
+      <div class="card-body">
+        <p *ngIf="!panier.length" class="text-center text-muted py-4 mb-0">Ajoutez des articles depuis le catalogue.</p>
+        <div *ngFor="let ligne of panier; let index = index" class="cart-line border-bottom py-3">
+          <div class="d-flex justify-content-between gap-2">
+            <div>
+              <div class="fw-semibold">{{ ligne.produit.designation }}</div>
+              <small class="text-muted">{{ formatMontant(ligne.produit.prix) }} / {{ ligne.produit.uniteMesure === 'KG' ? 'kg' : 'pièce' }}</small>
+            </div>
+            <button class="btn btn-sm btn-icon btn-outline-danger align-self-start" type="button"
+                    aria-label="Supprimer {{ ligne.produit.designation }}" (click)="supprimer(index)">
+              <i class="bx bx-trash"></i>
+            </button>
+          </div>
+          <div class="row g-2 align-items-end mt-1">
+            <div class="col-4">
+              <label class="form-label small" [for]="'quantite-' + index">Quantité</label>
+              <input class="form-control form-control-sm" [id]="'quantite-' + index" type="number" min="0.001"
+                     [step]="ligne.produit.uniteMesure === 'KG' ? (ligne.uniteSaisie === 'G' ? '1' : '0.001') : '1'"
+                     [(ngModel)]="ligne.quantiteSaisie" />
+            </div>
+            <div class="col-4" *ngIf="ligne.produit.uniteMesure === 'KG'">
+              <label class="form-label small" [for]="'unite-' + index">Unité saisie</label>
+              <select class="form-select form-select-sm" [id]="'unite-' + index"
+                      [ngModel]="ligne.uniteSaisie" (ngModelChange)="changerUnite(ligne, $event)">
+                <option value="KG">kg</option>
+                <option value="G">grammes</option>
+              </select>
+            </div>
+            <div class="col-4" *ngIf="ligne.produit.uniteMesure === 'PIECE'">
+              <span class="text-muted small">pièce(s)</span>
+            </div>
+            <div class="col-4 text-end fw-semibold">{{ formatMontant(montantLigne(ligne)) }}</div>
+          </div>
+          <small class="text-danger" *ngIf="quantiteBase(ligne) > (ligne.produit.quantiteStock ?? 0)">
+            Stock disponible : {{ ligne.produit.quantiteStock }} {{ ligne.produit.uniteMesure === 'KG' ? 'kg' : 'pièce(s)' }}
+          </small>
+        </div>
+        <div class="d-flex justify-content-between align-items-center pt-3">
+          <span class="fs-5 fw-semibold">Total à payer</span>
+          <span class="fs-4 fw-bold text-primary">{{ formatMontant(total) }}</span>
+        </div>
+        <div class="payment-panel mt-3">
+          <label class="form-label fw-semibold" for="montant-recu">Montant remis par le client</label>
+          <div class="input-group">
+            <input id="montant-recu" class="form-control" type="number" min="0" step="0.01"
+                   [(ngModel)]="montantRecu" aria-describedby="monnaie-rendue" />
+            <span class="input-group-text">FCFA</span>
+          </div>
+          <small *ngIf="montantRecu === null" class="text-muted d-block mt-1">
+            Saisissez la somme reçue pour calculer automatiquement la monnaie.
+          </small>
+          <small *ngIf="montantRecu !== null && !paiementSuffisant" class="text-danger d-block mt-1" role="alert">
+            Le montant remis doit être au moins égal au total à payer.
+          </small>
+          <div id="monnaie-rendue" class="d-flex justify-content-between align-items-center mt-3">
+            <span class="fw-semibold">Monnaie à rendre</span>
+            <strong class="fs-5" [class.text-success]="paiementSuffisant" [class.text-danger]="!paiementSuffisant">
+              {{ paiementSuffisant ? formatMontant(monnaieRendue) : '—' }}
+            </strong>
+          </div>
+        </div>
+        <button type="button" class="btn btn-success w-100 mt-3"
+                [disabled]="!panier.length || !stockSuffisant || !paiementSuffisant || validationEnCours"
+                (click)="validerVente()">
+          <span *ngIf="validationEnCours" class="spinner-border spinner-border-sm me-2"></span>
+          Valider la vente
+        </button>
+      </div>
+    </div>
+  </section>
+</div>
+
+<div *ngIf="recu" class="receipt-overlay" role="dialog" aria-modal="true" aria-label="Reçu de vente">
+  <div class="receipt-dialog">
+    <div class="receipt-actions d-flex flex-wrap justify-content-between gap-2 mb-3">
+      <div class="btn-group" role="group" aria-label="Largeur du reçu">
+        <button type="button" class="btn btn-sm" [ngClass]="largeurRecu === '58' ? 'btn-primary' : 'btn-outline-primary'"
+                (click)="largeurRecu = '58'">58 mm</button>
+        <button type="button" class="btn btn-sm" [ngClass]="largeurRecu === '80' ? 'btn-primary' : 'btn-outline-primary'"
+                (click)="largeurRecu = '80'">80 mm</button>
+      </div>
+      <div class="d-flex gap-2">
+        <button type="button" class="btn btn-primary btn-sm" (click)="imprimerRecu()"><i class="bx bx-printer me-1"></i>Imprimer</button>
+        <button type="button" class="btn btn-outline-secondary btn-sm" (click)="fermerRecu()">Fermer</button>
+      </div>
+    </div>
+    <article class="receipt" [style.width]="largeurRecu + 'mm'">
+      <header class="text-center mb-3">
+        <h5 class="mb-1">BOUCHERIE</h5>
+        <div>Reçu de vente</div>
+        <div class="fw-bold">{{ recu.numeroVente }}</div>
+        <small>{{ formaterDate(recu.dateVente) }}</small>
+        <div class="receipt-meta mt-2">
+          <div *ngIf="recu.caissier">Caissier : {{ recu.caissier }}</div>
+          <div *ngIf="recu.client">Client : {{ recu.client }}</div>
+          <div *ngIf="recu.modePaiement">Paiement : {{ recu.modePaiement }}</div>
+        </div>
+      </header>
+      <div class="receipt-row receipt-heading"><span>Article / quantité</span><span>Montant</span></div>
+      <div class="receipt-item" *ngFor="let ligne of recu.lignes">
+        <div class="fw-semibold">{{ ligne.designation }}</div>
+        <div class="receipt-row">
+          <span>{{ ligne.quantite }} {{ ligne.uniteMesure === 'KG' ? 'kg' : 'pièce(s)' }} × {{ formatMontant(ligne.prixUnitaire) }}</span>
+          <span>{{ formatMontant(ligne.montant) }}</span>
+        </div>
+      </div>
+      <div class="receipt-row receipt-total mt-2"><span>TOTAL</span><span>{{ formatMontant(recu.montantTotal) }}</span></div>
+      <div class="receipt-row mt-2"><span>Montant remis</span><span>{{ formatMontant(recu.montantRecu) }}</span></div>
+      <div class="receipt-row fw-bold mt-1"><span>Monnaie rendue</span><span>{{ formatMontant(recu.monnaieRendue) }}</span></div>
+      <footer class="text-center mt-3">Merci de votre visite</footer>
+    </article>
+  </div>
+</div>

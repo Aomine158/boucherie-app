@@ -1,0 +1,330 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
+  <h4 class="fw-bold mb-0">
+    <span class="text-muted fw-light">Gestion /</span>
+    <i class="bx bx-layer ms-1"></i> Stocks
+  </h4>
+  <div class="d-flex flex-wrap gap-2 mt-2 mt-md-0">
+    <button type="button" class="btn btn-outline-secondary" (click)="chargerProduits()" [disabled]="chargement">
+      <i class="bx bx-refresh me-1"></i> Actualiser
+    </button>
+    <button type="button" class="btn btn-primary" (click)="ouvrirApprovisionnement()" [disabled]="chargement">
+      <i class="bx bx-plus me-1"></i> Nouvelle entrée
+    </button>
+    <label class="btn btn-outline-primary mb-0" for="fichier-excel" [class.disabled]="actionEnCours">
+      <i class="bx bx-upload me-1"></i> Importer Excel
+    </label>
+    <input id="fichier-excel" class="visually-hidden" type="file" accept=".xlsx,.xls"
+           (change)="lireFichier($event)" [disabled]="actionEnCours" />
+  </div>
+</div>
+
+<div *ngIf="message" class="alert alert-dismissible" [ngClass]="'alert-' + message.type" role="alert">
+  {{ message.texte }}
+  <button type="button" class="btn-close" aria-label="Fermer" (click)="fermerMessage()"></button>
+</div>
+
+<div *ngIf="!chargement && produitsStockFaible.length" class="alert alert-warning" role="status">
+  <strong>Articles sous le seuil de 5 kg ou de 5 pièces :</strong>
+  <ul class="mb-0 mt-1">
+    <li *ngFor="let produit of produitsStockFaible">
+      {{ produit.designation }} — {{ formaterQuantite(produit.quantiteStock) }} {{ produit.uniteMesure }}
+      <span *ngIf="estEpuise(produit)"> (épuisé)</span>
+    </li>
+  </ul>
+</div>
+
+<div class="card mb-4">
+  <div class="card-body">
+    <h6 class="mb-3"><i class="bx bx-search-alt me-1"></i> Rechercher un article</h6>
+    <div class="row g-3 align-items-end">
+      <div class="col-md-7 col-lg-5">
+        <label class="form-label" for="recherche-article">Désignation</label>
+        <input id="recherche-article" type="search" class="form-control"
+               placeholder="Nom de l’article…" [(ngModel)]="rechercheProduit"
+               (ngModelChange)="page = 1" />
+      </div>
+      <div class="col-md-5 col-lg-7 text-muted small">
+        Choisissez un article enregistré pour ajouter une réception à son stock actuel.
+      </div>
+    </div>
+  </div>
+</div>
+
+<section class="card mb-4">
+  <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+    <h5 class="mb-0">Articles enregistrés ({{ produitsFiltres.length }})</h5>
+    <small class="text-muted">Les prix de vente et d’achat sont affichés séparément.</small>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead>
+        <tr>
+          <th>Article</th>
+          <th>Unité</th>
+          <th class="text-end">Stock actuel</th>
+          <th class="text-end">Prix de vente</th>
+          <th class="text-end">Prix d’achat actuel</th>
+          <th class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr *ngIf="chargement">
+          <td colspan="6" class="text-center py-4">
+            <span class="spinner-border spinner-border-sm me-2"></span>Chargement des articles…
+          </td>
+        </tr>
+        <tr *ngIf="!chargement && produitsFiltres.length === 0">
+          <td colspan="6" class="text-center text-muted py-4">Aucun article trouvé.</td>
+        </tr>
+        <tr *ngFor="let produit of produitsPage" [class.table-danger]="stockFaible(produit)">
+          <td class="fw-semibold" [class.text-danger]="stockFaible(produit)">
+            {{ produit.designation }}
+            <span *ngIf="stockFaible(produit)" class="badge bg-label-danger ms-2">
+              {{ estEpuise(produit) ? 'Épuisé' : 'Stock faible' }}
+            </span>
+          </td>
+          <td>{{ produit.uniteMesure }}</td>
+          <td class="text-end fw-semibold" [class.text-danger]="stockFaible(produit)">
+            {{ formaterQuantite(produit.quantiteStock) }} {{ produit.uniteMesure }}
+          </td>
+          <td class="text-end">{{ formaterPrix(produit.prix) }}</td>
+          <td class="text-end">
+            <span *ngIf="produit.prixAchat !== null && produit.prixAchat !== undefined">
+              {{ formaterPrix(produit.prixAchat) }} / {{ produit.uniteMesure }}
+            </span>
+            <span *ngIf="produit.prixAchat === null || produit.prixAchat === undefined" class="text-muted">
+              Non renseigné
+            </span>
+          </td>
+          <td class="text-end">
+            <button type="button" class="btn btn-sm btn-outline-primary"
+                    (click)="ouvrirApprovisionnement(produit)" [disabled]="actionEnCours">
+              <i class="bx bx-plus me-1"></i> Approvisionner
+            </button>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="card-footer d-flex justify-content-between align-items-center" *ngIf="nbPages > 1">
+    <small class="text-muted">Page {{ page }} / {{ nbPages }}</small>
+    <div class="btn-group">
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page === 1"
+              (click)="page = page - 1">Précédent</button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" [disabled]="page === nbPages"
+              (click)="page = page + 1">Suivant</button>
+    </div>
+  </div>
+</section>
+
+<section class="card mb-4">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <div>
+      <h5 class="mb-1"><i class="bx bx-spreadsheet me-1"></i> Importation Excel</h5>
+      <small class="text-muted">Aucun article n’est créé automatiquement. La désignation doit correspondre au catalogue.</small>
+    </div>
+    <button type="button" class="btn btn-outline-secondary btn-sm" (click)="telechargerModele()">
+      <i class="bx bx-download me-1"></i> Modèle Excel
+    </button>
+  </div>
+  <div class="card-body">
+    <p class="small text-muted">
+      Colonnes obligatoires : Article, Quantité. Prix d’achat et fournisseur facultatifs.
+      Quantité exprimée en kg ou en pièces selon l’unité de l’article. Une ligne par article, 500 lignes maximum.
+    </p>
+    <div *ngIf="nomFichier" class="small mb-2"><i class="bx bx-file me-1"></i>{{ nomFichier }}</div>
+    <div *ngIf="erreurFichier" class="alert alert-danger py-2">{{ erreurFichier }}</div>
+
+    <button *ngIf="lignesExcel.length" type="button" class="btn btn-primary mb-3"
+            (click)="verifierExcel()" [disabled]="actionEnCours">
+      <span *ngIf="actionEnCours" class="spinner-border spinner-border-sm me-1"></span>
+      Prévisualiser {{ lignesExcel.length }} ligne(s)
+    </button>
+
+    <div *ngIf="apercuExcel as apercu" class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead>
+          <tr>
+            <th>Article</th><th>Réception</th><th>Stock après</th>
+            <th>Prix d’achat unitaire ancien → nouveau</th><th>Validation</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let ligne of apercu.lignes; let i = index">
+            <td>{{ ligne.designation || '—' }}</td>
+            <td>{{ formaterQuantite(ligne.quantite) }} {{ ligne.uniteMesure }}</td>
+            <td>{{ formaterQuantite(ligne.stockApres) }} {{ ligne.uniteMesure }}</td>
+            <td>{{ formaterPrix(ligne.ancienPrixAchat) }}<br>→ {{ formaterPrix(ligne.nouveauPrixAchat) }}</td>
+            <td>
+              <span *ngIf="!erreursLigneExcel(i, ligne.erreurs).length" class="badge bg-label-success">Prête</span>
+              <ul *ngIf="erreursLigneExcel(i, ligne.erreurs).length" class="text-danger small mb-0 ps-3">
+                <li *ngFor="let erreur of erreursLigneExcel(i, ligne.erreurs)">{{ erreur }}</li>
+              </ul>
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <div *ngIf="!apercu.valide || aErreursLocalesExcel" class="alert alert-warning py-2">
+        Corrigez les erreurs dans le fichier puis importez-le à nouveau. Aucun stock n’a été modifié.
+      </div>
+      <button type="button" class="btn btn-success" (click)="confirmerExcel()"
+              [disabled]="!peutConfirmerExcel">
+        Confirmer l’importation
+      </button>
+    </div>
+  </div>
+</section>
+
+<ng-container *ngIf="modalOuvert">
+  <div class="modal fade show d-block" tabindex="-1" role="dialog" aria-modal="true">
+    <div class="modal-dialog modal-dialog-centered" [class.modal-lg]="modeNouvelArticle" role="document">
+      <form class="modal-content" #formulaire="ngForm" (ngSubmit)="soumettreManuel()">
+        <div class="modal-header">
+          <h5 class="modal-title">{{ modeNouvelArticle ? 'Créer un article et entrer son stock' : 'Nouvelle entrée de stock' }}</h5>
+          <button type="button" class="btn-close" aria-label="Fermer"
+                  (click)="fermerApprovisionnement()" [disabled]="actionEnCours"></button>
+        </div>
+        <div class="modal-body">
+          <div *ngIf="erreurCreationArticle" class="alert alert-danger py-2" role="alert">
+            {{ erreurCreationArticle }}
+          </div>
+          <div class="btn-group w-100 mb-3" role="group" aria-label="Type d’entrée de stock">
+            <button type="button" class="btn"
+                    [ngClass]="modeNouvelArticle ? 'btn-outline-primary' : 'btn-primary'"
+                    (click)="passerEnModeArticleExistant()" [disabled]="actionEnCours">
+              Article existant
+            </button>
+            <button type="button" class="btn"
+                    [ngClass]="modeNouvelArticle ? 'btn-primary' : 'btn-outline-primary'"
+                    (click)="passerEnModeCreation()" [disabled]="actionEnCours">
+              Nouvel article
+            </button>
+          </div>
+
+          <div *ngIf="modeNouvelArticle" class="row g-3">
+            <div class="col-md-7">
+              <label class="form-label" for="nouvelle-designation">Désignation de l’article *</label>
+              <input id="nouvelle-designation" class="form-control" name="nouvelleDesignation" type="text"
+                     maxlength="100" [(ngModel)]="nouvelleDesignation" required [disabled]="actionEnCours" />
+            </div>
+            <div class="col-md-5">
+              <label class="form-label" for="nouvelle-unite">Unité de vente *</label>
+              <select id="nouvelle-unite" class="form-select" name="nouvelleUnite"
+                      [(ngModel)]="nouvelleUnite" required [disabled]="actionEnCours">
+                <option value="KG">Kilogramme (kg)</option>
+                <option value="PIECE">Pièce</option>
+              </select>
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="nouveau-prix-vente">Prix de vente / {{ nouvelleUnite }} *</label>
+              <input id="nouveau-prix-vente" class="form-control" name="nouveauPrixVente" type="number"
+                     min="0" step="0.01" [(ngModel)]="nouveauPrixVente" required [disabled]="actionEnCours" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="nouvelle-quantite">Quantité reçue *</label>
+              <input id="nouvelle-quantite" class="form-control" name="nouvelleQuantite" type="number"
+                     min="0.001" [step]="nouvelleUnite === 'PIECE' ? '1' : '0.001'"
+                     [(ngModel)]="nouvelleQuantite" required [disabled]="actionEnCours" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="nouveau-prix-achat">Prix d’achat / {{ nouvelleUnite }} (facultatif)</label>
+              <input id="nouveau-prix-achat" class="form-control" name="nouveauPrixAchat" type="number"
+                     min="0" step="0.01" [(ngModel)]="nouveauPrixAchat" [disabled]="actionEnCours" />
+            </div>
+            <div class="col-md-6">
+              <label class="form-label" for="nouveau-fournisseur">Fournisseur (facultatif)</label>
+              <input id="nouveau-fournisseur" class="form-control" name="nouveauFournisseur" type="text"
+                     maxlength="200" [(ngModel)]="nouveauFournisseur" [disabled]="actionEnCours" />
+            </div>
+            <div class="col-12 small text-muted">
+              La première réception mettra à jour le stock et sera conservée dans l’historique.
+            </div>
+          </div>
+
+          <div *ngIf="!modeNouvelArticle">
+            <div *ngIf="!produitSelectionne" class="mb-3">
+              <label class="form-label" for="article-manuel">Article *</label>
+              <input class="form-control mb-2" type="search" placeholder="Filtrer les articles…"
+                     [(ngModel)]="rechercheModal" name="rechercheModal" [disabled]="actionEnCours" />
+              <select id="article-manuel" class="form-select" name="articleManuel"
+                      [(ngModel)]="produitSelectionne" (ngModelChange)="changerProduitManuel($event)"
+                      required [disabled]="actionEnCours">
+                <option [ngValue]="null">— Choisir un article existant —</option>
+                <option *ngFor="let produit of produitsModal" [ngValue]="produit">
+                  {{ produit.designation }} · stock {{ formaterQuantite(produit.quantiteStock) }} {{ produit.uniteMesure }}
+                </option>
+              </select>
+            </div>
+
+            <div *ngIf="produitSelectionne as produit" class="rounded border bg-lighter p-3 mb-3">
+              <div class="fw-semibold">{{ produit.designation }}</div>
+              <div class="small text-muted mt-1">Stock actuel : {{ formaterQuantite(produit.quantiteStock) }} {{ produit.uniteMesure }}</div>
+              <div class="small text-muted">Prix de vente : {{ formaterPrix(produit.prix) }}</div>
+              <div class="small text-muted">Prix d’achat actuel : {{ formaterPrix(produit.prixAchat) }} / {{ produit.uniteMesure }}</div>
+            </div>
+
+            <div class="row g-3">
+              <div class="col-sm-6">
+                <label class="form-label" for="quantite-manuelle">Quantité reçue *</label>
+                <input id="quantite-manuelle" class="form-control" name="quantiteManuelle" type="number"
+                       min="0.001" [step]="produitSelectionne?.uniteMesure === 'PIECE' ? '1' : '0.001'"
+                       [(ngModel)]="quantiteManuelle" (ngModelChange)="invaliderApercuManuel()"
+                       required [disabled]="!produitSelectionne || actionEnCours" />
+              </div>
+              <div class="col-sm-6">
+                <label class="form-label" for="prix-manuelle">
+                  Nouveau prix d’achat / {{ produitSelectionne?.uniteMesure }} (facultatif)
+                </label>
+                <input id="prix-manuelle" class="form-control" name="prixManuel" type="number"
+                       min="0" step="0.01" [(ngModel)]="prixManuel"
+                       (ngModelChange)="invaliderApercuManuel()"
+                       [disabled]="!produitSelectionne || actionEnCours" />
+              </div>
+              <div class="col-12">
+                <label class="form-label" for="fournisseur-manuel">Fournisseur (facultatif)</label>
+                <input id="fournisseur-manuel" class="form-control" name="fournisseurManuel" type="text"
+                       maxlength="200" [(ngModel)]="fournisseurManuel"
+                       (ngModelChange)="invaliderApercuManuel()"
+                       [disabled]="!produitSelectionne || actionEnCours" />
+              </div>
+            </div>
+
+            <div *ngIf="apercuManuel as apercu" class="preview-box mt-3 p-3 rounded"
+                 [class.preview-error]="!apercu.valide">
+              <div *ngFor="let ligne of apercu.lignes">
+                <strong>{{ ligne.designation }}</strong>
+                · +{{ formaterQuantite(ligne.quantite) }} {{ ligne.uniteMesure }}
+                · Stock après entrée : {{ formaterQuantite(ligne.stockApres) }} {{ ligne.uniteMesure }}
+                <div class="small text-muted">
+                  Prix d’achat : {{ formaterPrix(ligne.ancienPrixAchat) }} → {{ formaterPrix(ligne.nouveauPrixAchat) }}
+                </div>
+                <ul *ngIf="ligne.erreurs.length" class="text-danger small mb-0 mt-2">
+                  <li *ngFor="let erreur of ligne.erreurs">{{ erreur }}</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" (click)="fermerApprovisionnement()"
+                  [disabled]="actionEnCours">Annuler</button>
+          <button *ngIf="!modeNouvelArticle && !apercuManuel?.valide" type="submit" class="btn btn-primary"
+                  [disabled]="formulaire.invalid || actionEnCours">
+            <span *ngIf="actionEnCours" class="spinner-border spinner-border-sm me-1"></span>
+            Vérifier
+          </button>
+          <button *ngIf="!modeNouvelArticle && apercuManuel?.valide" type="button" class="btn btn-success"
+                  (click)="confirmerManuel()" [disabled]="actionEnCours">
+            Confirmer et ajouter au stock
+          </button>
+          <button *ngIf="modeNouvelArticle" type="submit" class="btn btn-success"
+                  [disabled]="formulaire.invalid || actionEnCours">
+            <span *ngIf="actionEnCours" class="spinner-border spinner-border-sm me-1"></span>
+            Créer l’article et enregistrer l’entrée
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  <div class="modal-backdrop fade show"></div>
+</ng-container>

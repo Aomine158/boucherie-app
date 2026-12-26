@@ -1,0 +1,63 @@
+FONCTIONNALITES DE L'APPLICATION DE GESTION DE BOUCHERIE
+
+1. TABLEAU DE BORD ET RAPPORTS
+- Affichage d'un calendrier mensuel des ventes.
+- Consultation du nombre de ventes et du chiffre d'affaires par jour.
+- Courbe de l'evolution du chiffre d'affaires journalier sur le mois.
+- Consultation du detail des ventes d'une journee : numero, date, montant et articles.
+- Resume des quantites vendues au kilogramme et a la piece.
+- Impression du rapport ou enregistrement au format PDF.
+
+2. GESTION DU CATALOGUE
+- Ajout, modification et suppression de produits.
+- Enregistrement de la designation, du prix de vente, de l'unite (kg ou piece) et du stock initial.
+- Recherche de produits par debut de designation ou par intervalle de prix.
+- Filtrage et pagination de la liste des produits.
+
+3. GESTION DES STOCKS ET APPROVISIONNEMENTS
+- Consultation et recherche des produits et de leur stock.
+- Affichage separe des prix de vente et des prix d'achat.
+- Enregistrement d'une reception pour un produit existant, avec apercu du stock apres reception.
+- Creation d'un nouveau produit directement lors de sa premiere entree en stock.
+- Saisie facultative du fournisseur et du prix d'achat.
+- Importation des receptions depuis Excel a l'aide d'un modele telechargeable.
+- Verification des donnees du fichier avant confirmation de l'importation.
+- Alerte visuelle pour les stocks inferieurs a 5 kg ou 5 pieces.
+- Identification des produits epuises et indisponibles a la vente.
+
+4. ENREGISTREMENT DES VENTES A LA CAISSE
+- Recherche et selection des produits demandes par le client.
+- Vente au poids (kilogrammes ou grammes) et a la piece.
+- Recuperation automatique du prix unitaire.
+- Calcul automatique du montant de chaque ligne et du total a payer.
+- Ajout de plusieurs produits, modification des quantites et suppression de lignes.
+- Verification du stock disponible avant validation de la vente.
+- Debit du stock apres validation de la vente.
+- Saisie du montant remis par le client et calcul automatique de la monnaie a rendre.
+- Generation d'un recu contenant le numero et la date de vente, les produits, les quantites,
+  les unites, les prix unitaires, les montants, le total, le montant remis et la monnaie rendue.
+- Impression du recu sur papier thermique de 58 mm ou 80 mm.
+
+5. HISTORIQUE DES VENTES
+- Consultation des ventes avec leur numero, leur date et leur montant.
+- Recherche par numero de vente et filtrage par periode.
+- Affichage du chiffre d'affaires et du nombre de transactions correspondant aux filtres.
+- Pagination de la liste des ventes.
+- Consultation du detail d'un ticket et des articles vendus.
+
+6. CONTROLES ET COHERENCE DES DONNEES
+- Refus d'une vente si le stock est insuffisant.
+- Verification des unites et des quantites saisies.
+- Conservation des informations de designation et de prix dans les lignes de vente.
+- Mise a jour du stock liee a la validation de la vente.
+- Migration de base de donnees additive pour conserver les ventes existantes.
+
+FONCTIONNALITES DISPONIBLES COTE API, SANS ECRAN DEDIE DANS LE MENU ACTUEL
+- Enregistrement de depenses pour les rapports.
+- Gestion des commandes, lignes de commande, livraisons et lignes de livraison.
+- Annulation d'une vente avec restitution des quantites au stock.
+
+NOTE DE MISE EN SERVICE
+Pour enregistrer et retrouver sur les recus le montant remis par le client et la monnaie rendue,
+appliquer la migration mise a jour migration_caisse.sql sur la base de donnees avant le deploiement.
+Les ventes deja presentes sont conservees.

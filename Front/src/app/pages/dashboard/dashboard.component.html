@@ -1,0 +1,184 @@
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4 no-print">
+  <div>
+    <h4 class="fw-bold mb-1"><i class="bx bx-calendar me-1"></i> Calendrier des ventes</h4>
+    <p class="text-muted mb-0">Consultez les ventes enregistrées pour chaque journée.</p>
+  </div>
+  <button class="btn btn-outline-primary" type="button" [disabled]="!rapport || chargementRapport" (click)="imprimerRapport()">
+    <i class="bx bx-printer me-1"></i> Imprimer / enregistrer en PDF
+  </button>
+</div>
+
+<div *ngIf="erreur" class="alert alert-danger no-print" role="alert">{{ erreur }}</div>
+
+<section class="card mb-4 calendar-card no-print" aria-label="Calendrier des ventes">
+  <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+    <h5 class="mb-0">Historique des ventes</h5>
+    <div class="d-flex align-items-center gap-2">
+      <button class="btn btn-sm btn-outline-secondary" type="button" aria-label="Mois précédent" (click)="moisPrecedent()">
+        <i class="bx bx-chevron-left"></i>
+      </button>
+      <select class="form-select form-select-sm month-select" aria-label="Mois" [(ngModel)]="mois" (change)="changerPeriode()">
+        <option *ngFor="let nom of moisNoms; let i = index" [ngValue]="i + 1">{{ nom }}</option>
+      </select>
+      <input class="form-control form-control-sm year-input" type="number" min="1900" max="9998"
+             aria-label="Année" [(ngModel)]="annee" (change)="changerPeriode()" />
+      <button class="btn btn-sm btn-outline-secondary" type="button" aria-label="Mois suivant" (click)="moisSuivant()">
+        <i class="bx bx-chevron-right"></i>
+      </button>
+    </div>
+  </div>
+  <div *ngIf="chargementCalendrier" class="text-center py-4">
+    <span class="spinner-border spinner-border-sm me-2"></span> Chargement du calendrier…
+  </div>
+  <div *ngIf="!chargementCalendrier" class="calendar-grid">
+    <div class="calendar-weekday" *ngFor="let jour of joursSemaine">{{ jour }}</div>
+    <ng-container *ngFor="let cellule of cellules">
+      <div *ngIf="!cellule" class="calendar-empty"></div>
+      <button *ngIf="cellule" type="button" class="calendar-day"
+              [class.selected]="cellule.date === dateSelectionnee"
+              [class.has-activity]="(cellule.donnees?.ventesValidees || 0) > 0"
+              [attr.aria-label]="cellule.date + ', ' + (cellule.donnees?.ventesValidees || 0) + ' vente(s) validée(s)'"
+              [attr.aria-pressed]="cellule.date === dateSelectionnee"
+              (click)="selectionnerDate(cellule)">
+        <span class="calendar-day-number">{{ cellule.jour }}</span>
+        <span class="calendar-summary">{{ cellule.donnees?.ventesValidees || 0 }} vente(s)</span>
+        <span class="calendar-amount">{{ formatMontant(cellule.donnees?.chiffreAffaires) }}</span>
+        <span *ngIf="(cellule.donnees?.ventesAnnulees || 0) > 0" class="calendar-cancelled">
+          {{ cellule.donnees?.ventesAnnulees }} annulée(s)
+        </span>
+      </button>
+    </ng-container>
+  </div>
+</section>
+
+<section *ngIf="!chargementCalendrier && pointsGraphique.length"
+         class="card mb-4 monthly-card" aria-label="Chiffre d’affaires journalier du mois">
+  <div class="card-header d-flex justify-content-between align-items-center">
+    <h5 class="mb-0">Chiffre d’affaires réalisé par jour</h5>
+  </div>
+  <div class="monthly-chart">
+    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
+      <span class="small text-muted">Montant journalier en FCFA · ventes validées</span>
+    </div>
+    <svg class="revenue-chart" viewBox="0 0 760 286" role="img"
+         [attr.aria-label]="'Chiffre d’affaires journalier pour ' + libelleMois">
+      <title>Chiffre d’affaires réalisé chaque jour du mois</title>
+      <defs>
+        <linearGradient id="revenu-gradient" x1="0" x2="0" y1="0" y2="1">
+          <stop offset="0%" stop-color="#696cff" stop-opacity="0.22"></stop>
+          <stop offset="100%" stop-color="#696cff" stop-opacity="0.02"></stop>
+        </linearGradient>
+      </defs>
+      <g class="chart-grid">
+        <g *ngFor="let graduation of graduationsGraphique">
+          <line x1="76" [attr.y1]="graduation.y" x2="748" [attr.y2]="graduation.y"></line>
+          <text x="66" [attr.y]="graduation.y + 4" text-anchor="end">{{ formatMontantAxe(graduation.valeur) }}</text>
+        </g>
+      </g>
+      <path *ngIf="zoneGraphique" [attr.d]="zoneGraphique" fill="url(#revenu-gradient)"></path>
+      <path *ngIf="cheminGraphique" class="chart-line" [attr.d]="cheminGraphique"></path>
+      <g *ngFor="let point of pointsGraphique">
+        <circle class="chart-point" [class.chart-point-active]="point.chiffreAffaires > 0"
+                [attr.cx]="point.x" [attr.cy]="point.y" r="3.5">
+          <title>{{ formatDateFr(point.date) }} — {{ formatMontant(point.chiffreAffaires) }}</title>
+        </circle>
+        <text *ngIf="point.afficherJour" class="chart-day-label"
+              [attr.x]="point.x" y="268" text-anchor="middle">{{ point.jour }}</text>
+      </g>
+    </svg>
+  </div>
+</section>
+
+<ng-container *ngIf="chargementRapport">
+  <div class="text-center py-5 no-print"><span class="spinner-border me-2"></span> Chargement des ventes…</div>
+</ng-container>
+
+<ng-container *ngIf="rapport && !chargementRapport">
+  <main class="rapport-impression">
+    <div class="d-flex flex-wrap justify-content-between align-items-end gap-2 mb-3">
+      <div>
+        <h4 class="fw-bold mb-1">Ventes du {{ formatDateFr(dateSelectionnee) }}</h4>
+      </div>
+    </div>
+
+    <section class="card mb-4 sales-card" aria-label="Ventes du jour">
+      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <h5 class="mb-0">Ventes du jour</h5>
+      </div>
+      <div class="card-body">
+        <p *ngIf="!rapport.ventes.length" class="text-center text-muted py-4 mb-0">
+          Aucune vente enregistrée à cette date.
+        </p>
+        <article *ngFor="let vente of rapport.ventes" class="sale-card"
+                 [class.sale-card-cancelled]="vente.statut === 'ANNULEE'">
+          <div class="sale-card-header">
+            <div>
+              <div class="d-flex flex-wrap align-items-center gap-2">
+                <h6 class="mb-0">{{ vente.numeroVente }}</h6>
+                <span class="badge" [ngClass]="vente.statut === 'ANNULEE' ? 'bg-label-danger' : 'bg-label-success'">
+                  {{ statutLibelle(vente.statut) }}
+                </span>
+              </div>
+              <div *ngIf="formatDateHeure(vente.dateVente)" class="small text-muted mt-1">
+                {{ formatDateHeure(vente.dateVente) }}
+              </div>
+            </div>
+            <strong class="sale-total">{{ formatMontant(vente.montantTotal) }}</strong>
+          </div>
+
+          <div *ngIf="vente.caissier || vente.client" class="sale-metadata">
+            <span *ngIf="vente.caissier"><i class="bx bx-user me-1"></i>{{ vente.caissier }}</span>
+            <span *ngIf="vente.client"><i class="bx bx-user-pin me-1"></i>{{ vente.client }}</span>
+          </div>
+
+          <div class="sale-lines">
+            <div *ngFor="let ligne of vente.lignes" class="sale-line">
+              <div>
+                <strong>{{ ligne.designation }}</strong>
+                <small>
+                  {{ formatQuantite(ligne.quantite) }} {{ uniteLibelle(ligne.uniteMesure) }}
+                  <ng-container *ngIf="ligne.prixUnitaire !== null">
+                    × {{ formatMontant(ligne.prixUnitaire) }}
+                  </ng-container>
+                </small>
+              </div>
+              <strong *ngIf="ligne.montant !== null">{{ formatMontant(ligne.montant) }}</strong>
+            </div>
+          </div>
+
+        </article>
+      </div>
+    </section>
+
+    <section class="card article-card" aria-label="Quantités vendues par article">
+      <div class="card-header"><h5 class="mb-0">Quantités vendues par article</h5></div>
+      <div class="card-body">
+        <div *ngIf="!articlesKg.length && !articlesPieces.length" class="text-center text-muted py-3">
+          Aucun article vendu pour cette journée.
+        </div>
+        <div class="row g-4">
+          <div *ngIf="articlesKg.length" class="col-lg-6">
+            <h6 class="article-group-title"><i class="bx bx-dish me-1"></i>Vendus au kilogramme</h6>
+            <div *ngFor="let article of articlesKg" class="article-summary-row">
+              <div>
+                <strong>{{ article.designation }}</strong>
+                <span>{{ formatQuantite(article.quantite) }} kg</span>
+              </div>
+              <strong>{{ formatMontant(article.montant) }}</strong>
+            </div>
+          </div>
+          <div *ngIf="articlesPieces.length" class="col-lg-6">
+            <h6 class="article-group-title"><i class="bx bx-package me-1"></i>Vendus à la pièce</h6>
+            <div *ngFor="let article of articlesPieces" class="article-summary-row">
+              <div>
+                <strong>{{ article.designation }}</strong>
+                <span>{{ formatQuantite(article.quantite) }} pièce(s)</span>
+              </div>
+              <strong>{{ formatMontant(article.montant) }}</strong>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</ng-container>

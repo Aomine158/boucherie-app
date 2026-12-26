@@ -1,0 +1,246 @@
+.month-select {
+  min-width: 8.5rem;
+}
+
+.year-input {
+  width: 6.5rem;
+}
+
+.calendar-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.35rem;
+  padding: 1rem;
+}
+
+.calendar-weekday {
+  padding: 0.5rem 0.25rem;
+  color: #697a8d;
+  font-size: 0.8rem;
+  font-weight: 600;
+  text-align: center;
+}
+
+.calendar-empty,
+.calendar-day {
+  min-height: 6rem;
+  border-radius: 0.45rem;
+}
+
+.calendar-day {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.15rem;
+  padding: 0.5rem;
+  border: 1px solid #d9dee3;
+  background: #fff;
+  color: inherit;
+  text-align: left;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.calendar-day:hover {
+  border-color: #696cff;
+  background: #f7f7ff;
+}
+
+.calendar-day.selected {
+  border: 2px solid #696cff;
+  background: #f0f0ff;
+}
+
+.calendar-day.has-activity {
+  border-bottom: 3px solid #71dd37;
+}
+
+.calendar-day-number {
+  font-weight: 700;
+}
+
+.calendar-summary,
+.calendar-amount,
+.calendar-cancelled {
+  max-width: 100%;
+  overflow: hidden;
+  font-size: 0.69rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.calendar-amount {
+  color: #566a7f;
+}
+
+.calendar-cancelled {
+  color: #ff3e1d;
+}
+
+.monthly-chart {
+  padding: 1rem 1.25rem 1.25rem;
+  border-top: 1px solid #eceef1;
+}
+
+.revenue-chart {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.chart-grid line {
+  stroke: #e8eaf0;
+  stroke-dasharray: 3 4;
+  stroke-width: 1;
+}
+
+.chart-grid text,
+.chart-day-label {
+  fill: #697a8d;
+  font-size: 11px;
+}
+
+.chart-line {
+  fill: none;
+  stroke: #696cff;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 3;
+}
+
+.chart-point {
+  fill: #fff;
+  stroke: #696cff;
+  stroke-width: 2;
+}
+
+.chart-point-active {
+  fill: #696cff;
+}
+
+.sale-card {
+  padding: 1rem 0;
+  border-bottom: 1px solid #eceef1;
+}
+
+.sale-card:first-child {
+  padding-top: 0;
+}
+
+.sale-card:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
+.sale-card-cancelled {
+  opacity: 0.78;
+}
+
+.sale-card-header,
+.sale-line,
+.article-summary-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+}
+
+.sale-total {
+  color: #32475c;
+  font-size: 1.1rem;
+  white-space: nowrap;
+}
+
+.sale-metadata {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+  color: #697a8d;
+  font-size: 0.85rem;
+}
+
+.sale-lines {
+  margin-top: 0.75rem;
+  padding: 0.25rem 0.75rem;
+  border-radius: 0.4rem;
+  background: #f8f9fb;
+}
+
+.sale-line {
+  padding: 0.55rem 0;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.sale-line:last-child {
+  border-bottom: 0;
+}
+
+.sale-line > div,
+.article-summary-row > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.sale-line small,
+.article-summary-row span {
+  color: #697a8d;
+  font-size: 0.8rem;
+}
+
+.sale-line > strong,
+.article-summary-row > strong {
+  white-space: nowrap;
+}
+
+.article-group-title {
+  margin-bottom: 0.35rem;
+  color: #566a7f;
+}
+
+.article-summary-row {
+  padding: 0.7rem 0;
+  border-bottom: 1px solid #eceef1;
+}
+
+.article-summary-row:last-child {
+  border-bottom: 0;
+}
+
+@media (max-width: 767.98px) {
+  .calendar-grid {
+    gap: 0.2rem;
+    padding: 0.5rem;
+  }
+
+  .calendar-empty,
+  .calendar-day {
+    min-height: 4.9rem;
+  }
+
+  .calendar-day {
+    padding: 0.25rem;
+  }
+
+  .calendar-summary,
+  .calendar-amount,
+  .calendar-cancelled {
+    font-size: 0.58rem;
+  }
+
+  .monthly-chart {
+    padding: 0.75rem;
+  }
+
+  .chart-grid text,
+  .chart-day-label {
+    font-size: 10px;
+  }
+
+  .sale-card-header,
+  .sale-line,
+  .article-summary-row {
+    gap: 0.6rem;
+  }
+}
