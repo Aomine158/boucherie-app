@@ -111,7 +111,7 @@ class CaisseServiceTests {
 				ResponseStatusException.class,
 				() -> caisseService.enregistrer(new VenteCaisseRequest(List.of(
 						new LigneVenteCaisseRequest(idProduit, BigDecimal.ONE, "PIECE")),
-						"Test Caissier", null, "CARTE", new BigDecimal("500")));
+						"Test Caissier", null, "CARTE", new BigDecimal("500"))));
 
 		assertEquals(409, erreur.getStatusCode().value());
 		assertEquals(BigDecimal.ZERO.setScale(3), jdbcTemplate.queryForObject(
