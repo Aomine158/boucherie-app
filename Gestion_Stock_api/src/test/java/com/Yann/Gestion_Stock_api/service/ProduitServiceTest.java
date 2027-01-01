@@ -40,4 +40,11 @@ class ProduitServiceTest {
 				org.mockito.ArgumentMatchers.any(),
 				org.mockito.ArgumentMatchers.anyString());
 	}
+
+	@Test
+	void supprimerDemandeLeRetraitDuProduitDuCatalogue() {
+		produitService.supprimer(42);
+
+		verify(produitRepository).supprimer(42);
+	}
 }

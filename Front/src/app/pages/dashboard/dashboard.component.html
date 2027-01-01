@@ -51,44 +51,6 @@
   </div>
 </section>
 
-<section *ngIf="!chargementCalendrier && pointsGraphique.length"
-         class="card mb-4 monthly-card" aria-label="Chiffre d’affaires journalier du mois">
-  <div class="card-header d-flex justify-content-between align-items-center">
-    <h5 class="mb-0">Chiffre d’affaires réalisé par jour</h5>
-  </div>
-  <div class="monthly-chart">
-    <div class="d-flex flex-wrap justify-content-between align-items-baseline gap-2 mb-2">
-      <span class="small text-muted">Montant journalier en FCFA · ventes validées</span>
-    </div>
-    <svg class="revenue-chart" viewBox="0 0 760 286" role="img"
-         [attr.aria-label]="'Chiffre d’affaires journalier pour ' + libelleMois">
-      <title>Chiffre d’affaires réalisé chaque jour du mois</title>
-      <defs>
-        <linearGradient id="revenu-gradient" x1="0" x2="0" y1="0" y2="1">
-          <stop offset="0%" stop-color="#696cff" stop-opacity="0.22"></stop>
-          <stop offset="100%" stop-color="#696cff" stop-opacity="0.02"></stop>
-        </linearGradient>
-      </defs>
-      <g class="chart-grid">
-        <g *ngFor="let graduation of graduationsGraphique">
-          <line x1="76" [attr.y1]="graduation.y" x2="748" [attr.y2]="graduation.y"></line>
-          <text x="66" [attr.y]="graduation.y + 4" text-anchor="end">{{ formatMontantAxe(graduation.valeur) }}</text>
-        </g>
-      </g>
-      <path *ngIf="zoneGraphique" [attr.d]="zoneGraphique" fill="url(#revenu-gradient)"></path>
-      <path *ngIf="cheminGraphique" class="chart-line" [attr.d]="cheminGraphique"></path>
-      <g *ngFor="let point of pointsGraphique">
-        <circle class="chart-point" [class.chart-point-active]="point.chiffreAffaires > 0"
-                [attr.cx]="point.x" [attr.cy]="point.y" r="3.5">
-          <title>{{ formatDateFr(point.date) }} — {{ formatMontant(point.chiffreAffaires) }}</title>
-        </circle>
-        <text *ngIf="point.afficherJour" class="chart-day-label"
-              [attr.x]="point.x" y="268" text-anchor="middle">{{ point.jour }}</text>
-      </g>
-    </svg>
-  </div>
-</section>
-
 <ng-container *ngIf="chargementRapport">
   <div class="text-center py-5 no-print"><span class="spinner-border me-2"></span> Chargement des ventes…</div>
 </ng-container>
@@ -136,7 +98,7 @@
               <div>
                 <strong>{{ ligne.designation }}</strong>
                 <small>
-                  {{ formatQuantite(ligne.quantite) }} {{ uniteLibelle(ligne.uniteMesure) }}
+                  {{ afficherQuantiteVente(ligne) }}
                   <ng-container *ngIf="ligne.prixUnitaire !== null">
                     × {{ formatMontant(ligne.prixUnitaire) }}
                   </ng-container>

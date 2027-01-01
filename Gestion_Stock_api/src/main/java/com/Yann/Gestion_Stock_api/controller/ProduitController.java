@@ -115,6 +115,7 @@ public class ProduitController {
 	public ResponseEntity<Map<String, String>> supprimerProduit(
 			@PathVariable("idProduit") int idProduit) {
 		produitService.supprimer(idProduit);
-		return ResponseEntity.ok(Map.of("message", "Produit supprimé avec succès."));
+		return ResponseEntity.ok(Map.of(
+				"message", "Produit retiré du catalogue. Les ventes et historiques sont conservés."));
 	}
 }

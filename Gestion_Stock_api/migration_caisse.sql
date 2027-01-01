@@ -76,22 +76,32 @@ BEGIN TRY
     IF COL_LENGTH(N'dbo.Vente', N'MonnaieRendue') IS NULL
         ALTER TABLE dbo.Vente ADD MonnaieRendue DECIMAL(18, 2) NULL;
 
-    UPDATE dbo.Vente
-    SET MontantRecu = COALESCE(MontantRecu, MontantTotal),
-        MonnaieRendue = COALESCE(MonnaieRendue, COALESCE(MontantRecu, MontantTotal) - MontantTotal)
-    WHERE MontantRecu IS NULL OR MonnaieRendue IS NULL;
+    EXEC sys.sp_executesql N'
+        IF EXISTS (
+            SELECT 1 FROM dbo.Vente
+            WHERE (MontantRecu IS NULL AND MonnaieRendue IS NOT NULL)
+               OR (MontantRecu IS NOT NULL AND MonnaieRendue IS NULL)
+        )
+            THROW 51000, ''Migration caisse interrompue : montants de paiement incomplets.'', 1;
+        ALTER TABLE dbo.Vente ALTER COLUMN MontantRecu DECIMAL(18, 2) NULL;
+        ALTER TABLE dbo.Vente ALTER COLUMN MonnaieRendue DECIMAL(18, 2) NULL;';
 
-    ALTER TABLE dbo.Vente ALTER COLUMN MontantRecu DECIMAL(18, 2) NOT NULL;
-    ALTER TABLE dbo.Vente ALTER COLUMN MonnaieRendue DECIMAL(18, 2) NOT NULL;
-
-    IF NOT EXISTS (
+    IF EXISTS (
         SELECT 1 FROM sys.check_constraints
         WHERE parent_object_id = OBJECT_ID(N'dbo.Vente')
           AND name = N'CK_Vente_MontantsPaiement'
     )
+        ALTER TABLE dbo.Vente DROP CONSTRAINT CK_Vente_MontantsPaiement;
+
+    EXEC sys.sp_executesql N'
         ALTER TABLE dbo.Vente WITH CHECK
             ADD CONSTRAINT CK_Vente_MontantsPaiement
-            CHECK (MontantRecu >= MontantTotal AND MonnaieRendue = MontantRecu - MontantTotal);
+            CHECK (
+                (MontantRecu IS NULL AND MonnaieRendue IS NULL)
+                OR (MontantRecu IS NOT NULL AND MonnaieRendue IS NOT NULL
+                    AND MontantRecu >= MontantTotal
+                    AND MonnaieRendue = MontantRecu - MontantTotal)
+            );';
 
     ALTER TABLE dbo.Vente ALTER COLUMN DateVente DATETIME2(0) NULL;
 
@@ -103,7 +113,6 @@ BEGIN TRY
         ALTER TABLE dbo.LigneVente ADD UniteMesure NVARCHAR(10) NULL;
     IF COL_LENGTH(N'dbo.LigneVente', N'DesignationProduit') IS NULL
         ALTER TABLE dbo.LigneVente ADD DesignationProduit NVARCHAR(200) NULL;
-
     IF EXISTS (
         SELECT 1 FROM dbo.LigneVente
         WHERE Quantite IS NULL OR Quantite <= 0 OR PrixTTC IS NULL OR PrixTTC < 0
@@ -157,26 +166,28 @@ BEGIN TRY
             WHERE lv.IdVente = v.IdVente
         ) AS totals;';
 
-    IF NOT EXISTS (
+    IF EXISTS (
         SELECT 1 FROM sys.check_constraints
         WHERE parent_object_id = OBJECT_ID(N'dbo.LigneVente')
           AND name = N'CK_LigneVente_UniteMesure'
     )
-        EXEC sys.sp_executesql N'
-            ALTER TABLE dbo.LigneVente WITH CHECK
-                ADD CONSTRAINT CK_LigneVente_UniteMesure
-                CHECK (UniteMesure IN (N''KG'', N''PIECE''));';
+        ALTER TABLE dbo.LigneVente DROP CONSTRAINT CK_LigneVente_UniteMesure;
+    EXEC sys.sp_executesql N'
+        ALTER TABLE dbo.LigneVente WITH CHECK
+            ADD CONSTRAINT CK_LigneVente_UniteMesure
+            CHECK (UniteMesure IN (N''KG'', N''PIECE''));';
 
-    IF NOT EXISTS (
+    IF EXISTS (
         SELECT 1 FROM sys.check_constraints
         WHERE parent_object_id = OBJECT_ID(N'dbo.LigneVente')
           AND name = N'CK_LigneVente_Montants'
     )
-        EXEC sys.sp_executesql N'
-            ALTER TABLE dbo.LigneVente WITH CHECK
-                ADD CONSTRAINT CK_LigneVente_Montants
-                CHECK (Quantite > 0 AND PrixUnitaire >= 0 AND MontantLigne >= 0
-                    AND (UniteMesure = N''KG'' OR Quantite = FLOOR(Quantite)));';
+        ALTER TABLE dbo.LigneVente DROP CONSTRAINT CK_LigneVente_Montants;
+    EXEC sys.sp_executesql N'
+        ALTER TABLE dbo.LigneVente WITH CHECK
+            ADD CONSTRAINT CK_LigneVente_Montants
+            CHECK (Quantite > 0 AND PrixUnitaire >= 0 AND MontantLigne >= 0
+                AND (UniteMesure = N''KG'' OR Quantite = FLOOR(Quantite)));';
 
     IF NOT EXISTS (
         SELECT 1 FROM sys.check_constraints

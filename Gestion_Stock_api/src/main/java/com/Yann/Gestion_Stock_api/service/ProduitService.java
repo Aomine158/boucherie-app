@@ -12,7 +12,6 @@ import java.util.Map;
 
 @Service
 public class ProduitService {
-
 	private final ProduitRepository produitRepository;
 
 	public ProduitService(ProduitRepository produitRepository) {
@@ -89,4 +88,5 @@ public class ProduitService {
 			throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La désignation et un prix positif ou nul sont requis.");
 		}
 	}
+
 }

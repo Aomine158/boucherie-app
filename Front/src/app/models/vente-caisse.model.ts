@@ -12,7 +12,7 @@ export interface VenteCaisseRequest {
 export interface LigneVenteCaisseRequest {
   idProduit: number;
   quantite: number;
-  uniteMesure: UniteMesure;
+  uniteMesure: 'KG' | 'PIECE';
 }
 
 export interface LigneRecu {
@@ -29,8 +29,8 @@ export interface RecuVente {
   numeroVente: string;
   dateVente: string;
   montantTotal: number;
-  montantRecu: number;
-  monnaieRendue: number;
+  montantRecu: number | null;
+  monnaieRendue: number | null;
   caissier: string | null;
   client: string | null;
   modePaiement: ModePaiement | null;

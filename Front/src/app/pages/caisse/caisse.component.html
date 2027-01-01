@@ -1,145 +1,191 @@
-<div class="d-flex flex-wrap justify-content-between align-items-center mb-4">
-  <div>
-    <h4 class="fw-bold mb-1"><i class="bx bx-receipt me-1"></i> Enregistrement des ventes à la caisse</h4>
-    <p class="text-muted mb-0">Sélectionnez les articles, vérifiez le ticket, puis encaissez.</p>
-  </div>
-  <a routerLink="/ventes" class="btn btn-outline-primary"><i class="bx bx-history me-1"></i> Historique des ventes</a>
-</div>
-
-<div *ngIf="erreur" class="alert alert-danger" role="alert">{{ erreur }}</div>
-<div *ngIf="!chargement && produitsStockFaibles.length" class="alert alert-warning" role="status">
-  <strong>Articles sous le seuil de 5 kg ou de 5 pièces :</strong>
-  <ul class="mb-0 mt-1">
-    <li *ngFor="let produit of produitsStockFaibles">
-      {{ produit.designation }} — {{ produit.quantiteStock }} {{ produit.uniteMesure === 'KG' ? 'kg' : 'pièce(s)' }}
-      <span *ngIf="estEpuise(produit)"> (épuisé, indisponible à la vente)</span>
-    </li>
-  </ul>
-</div>
-<div *ngIf="!stockSuffisant && panier.length" class="alert alert-warning" role="alert">
-  Quantité demandée supérieure au stock disponible pour un ou plusieurs articles.
-</div>
-
-<div class="row g-4">
-  <section class="col-lg-7" aria-label="Catalogue des articles">
-    <div class="card h-100 catalogue-card">
-      <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <h5 class="mb-0">Articles disponibles</h5>
-        <input class="form-control search-input" type="search" placeholder="Rechercher un article…"
-               aria-label="Rechercher un article" [(ngModel)]="recherche" />
-      </div>
-      <div class="table-responsive">
-        <table class="table table-hover mb-0">
-          <thead>
-            <tr><th>Article</th><th>Prix unitaire</th><th>Disponible</th><th></th></tr>
-          </thead>
-          <tbody>
-            <tr *ngIf="chargement"><td colspan="4" class="text-center py-4">Chargement des articles…</td></tr>
-            <tr *ngIf="!chargement && !produitsFiltres.length"><td colspan="4" class="text-center text-muted py-4">Aucun article trouvé.</td></tr>
-            <tr *ngFor="let produit of produitsFiltres" [class.table-danger]="stockFaible(produit)">
-              <td class="fw-semibold" [class.text-danger]="stockFaible(produit)">{{ produit.designation }}</td>
-              <td>{{ formatMontant(produit.prix) }} / {{ produit.uniteMesure === 'KG' ? 'kg' : 'pièce' }}</td>
-              <td class="fw-semibold" [class.text-danger]="stockFaible(produit)">
-                {{ produit.quantiteStock }} {{ produit.uniteMesure === 'KG' ? 'kg' : 'pièce(s)' }}
-                <span *ngIf="stockFaible(produit)" class="badge bg-label-danger ms-1">
-                  {{ estEpuise(produit) ? 'Épuisé' : 'Stock faible' }}
-                </span>
-              </td>
-              <td class="text-end">
-                <div class="quantity-control">
-                  <button class="btn btn-sm btn-outline-secondary" type="button"
-                          [disabled]="!lignePanier(produit)"
-                          (click)="diminuer(produit)" aria-label="Diminuer {{ produit.designation }}">
-                    <i class="bx bx-minus"></i>
-                  </button>
-                  <span class="quantity-count">{{ afficherQuantitePanier(produit) }}</span>
-                  <button class="btn btn-sm btn-primary" type="button" [disabled]="estEpuise(produit)"
-                          (click)="ajouter(produit)" aria-label="Ajouter {{ produit.designation }}">
-                    <i class="bx bx-plus"></i>
-                  </button>
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
+<div class="caisse-module">
+<main class="pos-page">
+  <header class="pos-topbar">
+    <div class="pos-brand">
+      <img src="assets/img/boucherie-la-paix-logo.svg" alt="" />
+      <div>
+        <h1>Caisse tactile</h1>
+        <p>Boucherie Alliance <span class="status-dot"></span> Prête à encaisser</p>
       </div>
     </div>
-  </section>
+    <div class="pos-toolbar">
+      <a routerLink="/ventes" class="pos-tool-button"><i class="bx bx-history"></i><span>Historique</span></a>
+      <button type="button" class="pos-tool-button" (click)="basculerPleinEcran()">
+        <i class="bx" [ngClass]="pleinEcran ? 'bx-exit-fullscreen' : 'bx-fullscreen'"></i>
+        <span>{{ pleinEcran ? 'Quitter le plein écran' : 'Plein écran' }}</span>
+      </button>
+    </div>
+  </header>
 
-  <section class="col-lg-5" aria-label="Récapitulatif de la vente">
-    <div class="card ticket-card">
-      <div class="card-header"><h5 class="mb-0">Ticket en cours</h5></div>
-      <div class="card-body">
-        <p *ngIf="!panier.length" class="text-center text-muted py-4 mb-0">Ajoutez des articles depuis le catalogue.</p>
-        <div *ngFor="let ligne of panier; let index = index" class="cart-line border-bottom py-3">
-          <div class="d-flex justify-content-between gap-2">
-            <div>
-              <div class="fw-semibold">{{ ligne.produit.designation }}</div>
-              <small class="text-muted">{{ formatMontant(ligne.produit.prix) }} / {{ ligne.produit.uniteMesure === 'KG' ? 'kg' : 'pièce' }}</small>
-            </div>
-            <button class="btn btn-sm btn-icon btn-outline-danger align-self-start" type="button"
-                    aria-label="Supprimer {{ ligne.produit.designation }}" (click)="supprimer(index)">
-              <i class="bx bx-trash"></i>
-            </button>
-          </div>
-          <div class="row g-2 align-items-end mt-1">
-            <div class="col-4">
-              <label class="form-label small" [for]="'quantite-' + index">Quantité</label>
-              <input class="form-control form-control-sm" [id]="'quantite-' + index" type="number" min="0.001"
-                     [step]="ligne.produit.uniteMesure === 'KG' ? (ligne.uniteSaisie === 'G' ? '1' : '0.001') : '1'"
-                     [(ngModel)]="ligne.quantiteSaisie" />
-            </div>
-            <div class="col-4" *ngIf="ligne.produit.uniteMesure === 'KG'">
-              <label class="form-label small" [for]="'unite-' + index">Unité saisie</label>
-              <select class="form-select form-select-sm" [id]="'unite-' + index"
-                      [ngModel]="ligne.uniteSaisie" (ngModelChange)="changerUnite(ligne, $event)">
-                <option value="KG">kg</option>
-                <option value="G">grammes</option>
-              </select>
-            </div>
-            <div class="col-4" *ngIf="ligne.produit.uniteMesure === 'PIECE'">
-              <span class="text-muted small">pièce(s)</span>
-            </div>
-            <div class="col-4 text-end fw-semibold">{{ formatMontant(montantLigne(ligne)) }}</div>
-          </div>
-          <small class="text-danger" *ngIf="quantiteBase(ligne) > (ligne.produit.quantiteStock ?? 0)">
-            Stock disponible : {{ ligne.produit.quantiteStock }} {{ ligne.produit.uniteMesure === 'KG' ? 'kg' : 'pièce(s)' }}
-          </small>
+  <div *ngIf="erreur" class="pos-alert" role="alert">
+    <i class="bx bx-error-circle"></i><span>{{ erreur }}</span>
+  </div>
+  <div *ngIf="!stockSuffisant && panier.length" class="pos-alert pos-alert-warning" role="alert">
+    <i class="bx bx-error"></i><span>La quantité demandée dépasse le stock disponible d’un article.</span>
+  </div>
+
+  <div class="pos-layout">
+    <section class="ticket-panel" aria-label="Panier et ticket de caisse">
+      <div class="panel-heading">
+        <div>
+          <span class="eyebrow">VENTE EN COURS</span>
+          <h2>Panier <span class="item-count">{{ nombreArticlesPanier }}</span></h2>
         </div>
-        <div class="d-flex justify-content-between align-items-center pt-3">
-          <span class="fs-5 fw-semibold">Total à payer</span>
-          <span class="fs-4 fw-bold text-primary">{{ formatMontant(total) }}</span>
-        </div>
-        <div class="payment-panel mt-3">
-          <label class="form-label fw-semibold" for="montant-recu">Montant remis par le client</label>
-          <div class="input-group">
-            <input id="montant-recu" class="form-control" type="number" min="0" step="0.01"
-                   [(ngModel)]="montantRecu" aria-describedby="monnaie-rendue" />
-            <span class="input-group-text">FCFA</span>
-          </div>
-          <small *ngIf="montantRecu === null" class="text-muted d-block mt-1">
-            Saisissez la somme reçue pour calculer automatiquement la monnaie.
-          </small>
-          <small *ngIf="montantRecu !== null && !paiementSuffisant" class="text-danger d-block mt-1" role="alert">
-            Le montant remis doit être au moins égal au total à payer.
-          </small>
-          <div id="monnaie-rendue" class="d-flex justify-content-between align-items-center mt-3">
-            <span class="fw-semibold">Monnaie à rendre</span>
-            <strong class="fs-5" [class.text-success]="paiementSuffisant" [class.text-danger]="!paiementSuffisant">
-              {{ paiementSuffisant ? formatMontant(monnaieRendue) : '—' }}
-            </strong>
-          </div>
-        </div>
-        <button type="button" class="btn btn-success w-100 mt-3"
-                [disabled]="!panier.length || !stockSuffisant || !paiementSuffisant || validationEnCours"
-                (click)="validerVente()">
-          <span *ngIf="validationEnCours" class="spinner-border spinner-border-sm me-2"></span>
-          Valider la vente
+        <button *ngIf="panier.length" type="button" class="icon-action" aria-label="Vider le panier"
+                (click)="panier = []; ligneActive = 0; saisiePave = ''">
+          <i class="bx bx-trash"></i>
         </button>
       </div>
-    </div>
-  </section>
-</div>
+
+      <div class="cart-list" aria-live="polite">
+        <div *ngIf="!panier.length" class="empty-cart">
+          <div class="empty-cart-icon"><i class="bx bx-basket"></i></div>
+          <strong>Le panier est vide</strong>
+          <span>Touchez un produit pour l’ajouter à la vente.</span>
+        </div>
+        <article *ngFor="let ligne of panier; let index = index" class="cart-item"
+                 [class.cart-item-active]="ligneActive === index" (click)="activerLigne(index)">
+          <div class="cart-item-top">
+            <div class="cart-product-copy">
+              <strong>{{ ligne.produit.designation }}</strong>
+              <small>{{ formatMontant(ligne.produit.prix) }} / {{ ligne.produit.uniteMesure === 'KG' ? 'kg' : 'pièce' }}</small>
+            </div>
+            <button type="button" class="icon-action remove-action" aria-label="Supprimer {{ ligne.produit.designation }}"
+                    (click)="$event.stopPropagation(); supprimer(index)">
+              <i class="bx bx-x"></i>
+            </button>
+          </div>
+          <div class="cart-item-bottom">
+            <div class="quantity-editor" (click)="$event.stopPropagation()">
+              <button type="button" class="step-button" aria-label="Diminuer"
+                      (click)="activerLigne(index); diminuer(ligne.produit)">
+                <i class="bx bx-minus"></i>
+              </button>
+              <input type="number" [attr.aria-label]="'Quantité de ' + ligne.produit.designation"
+                     [min]="ligne.uniteSaisie === 'PIECE' ? '1' : '0.001'"
+                     [step]="ligne.uniteSaisie === 'KG' ? '0.001' : '1'"
+                     [(ngModel)]="ligne.quantiteSaisie" (focus)="activerLigne(index)" />
+              <button type="button" class="step-button" aria-label="Augmenter"
+                      (click)="activerLigne(index); ajouter(ligne.produit)">
+                <i class="bx bx-plus"></i>
+              </button>
+              <select *ngIf="ligne.produit.uniteMesure === 'KG'" aria-label="Unité de poids"
+                      [ngModel]="ligne.uniteSaisie" (ngModelChange)="changerUnite(ligne, $event)">
+                <option value="KG">kg</option>
+                <option value="G">g</option>
+              </select>
+              <span *ngIf="ligne.produit.uniteMesure === 'PIECE'" class="unit-label">pièce(s)</span>
+            </div>
+            <strong class="line-total">{{ formatMontant(montantLigne(ligne)) }}</strong>
+          </div>
+          <small *ngIf="quantiteBase(ligne) > (ligne.produit.quantiteStock ?? 0)" class="stock-error">
+            Stock disponible : {{ ligne.produit.quantiteStock }} {{ ligne.produit.uniteMesure === 'KG' ? 'kg' : 'pièce(s)' }}
+          </small>
+        </article>
+      </div>
+
+      <section class="keypad-panel" aria-label="Pavé numérique">
+        <div class="keypad-heading">
+          <div class="keypad-modes" role="group" aria-label="Cible du pavé numérique">
+            <button type="button" [class.mode-active]="modePave === 'quantite'" (click)="choisirModePave('quantite')">
+              <i class="bx bx-slider-alt"></i> Quantité
+            </button>
+            <button type="button" [class.mode-active]="modePave === 'paiement'" (click)="choisirModePave('paiement')">
+              <i class="bx bx-money"></i> Montant reçu
+            </button>
+          </div>
+          <span class="keypad-display">{{ saisiePave || (modePave === 'paiement' ? (montantRecu ?? '—') : '—') }}</span>
+        </div>
+        <div class="keypad-grid">
+          <button type="button" *ngFor="let touche of ['7','8','9','4','5','6','1','2','3']" (click)="saisirPave(touche)">{{ touche }}</button>
+          <button type="button" class="keypad-utility" (click)="saisirPave('effacer')" aria-label="Effacer"><i class="bx bx-eraser"></i></button>
+          <button type="button" (click)="saisirPave('0')">0</button>
+          <button type="button" (click)="saisirPave(',')">,</button>
+          <button type="button" class="keypad-utility" (click)="saisirPave('retour')" aria-label="Retour arrière"><i class="bx bx-delete"></i></button>
+        </div>
+      </section>
+
+      <div class="checkout-area">
+        <div class="total-row">
+          <span>Total à payer</span>
+          <strong>{{ formatMontant(total) }}</strong>
+        </div>
+        <label class="payment-label" for="montant-recu">Montant remis par le client</label>
+        <div class="payment-input">
+          <input id="montant-recu" type="number" min="0" step="1" [(ngModel)]="montantRecu"
+                 (focus)="choisirModePave('paiement')" aria-describedby="monnaie-rendue" />
+          <span>FCFA</span>
+        </div>
+        <div class="change-row" id="monnaie-rendue">
+          <span>Monnaie à rendre</span>
+          <strong [class.change-ready]="paiementSuffisant">{{ paiementSuffisant ? formatMontant(monnaieRendue) : '—' }}</strong>
+        </div>
+        <button type="button" class="checkout-button"
+                [disabled]="!panier.length || !stockSuffisant || !paiementSuffisant || validationEnCours"
+                (click)="validerVente()">
+          <span *ngIf="validationEnCours" class="spinner-border spinner-border-sm"></span>
+          <i *ngIf="!validationEnCours" class="bx bx-check-circle"></i>
+          {{ validationEnCours ? 'Validation…' : 'ENCAISSER' }}
+        </button>
+      </div>
+    </section>
+
+    <section class="catalog-panel" aria-label="Catalogue des articles">
+      <div class="catalog-heading">
+        <div>
+          <span class="eyebrow">CATALOGUE</span>
+          <h2>Choisir des produits</h2>
+        </div>
+        <div class="catalog-search">
+          <i class="bx bx-search"></i>
+          <input #rechercheProduits type="search" placeholder="Rechercher un article… (F2)"
+                 aria-label="Rechercher un article" [(ngModel)]="recherche" />
+          <button *ngIf="recherche" type="button" aria-label="Effacer la recherche" (click)="recherche = ''">
+            <i class="bx bx-x"></i>
+          </button>
+        </div>
+      </div>
+
+      <nav class="category-list" aria-label="Catégories de produits">
+        <button *ngFor="let categorie of categories" type="button"
+                [class.category-active]="categorieActive === categorie"
+                (click)="categorieActive = categorie">
+          {{ categorie }}
+        </button>
+      </nav>
+
+      <div *ngIf="!chargement && produitsStockFaibles.length" class="stock-notice">
+        <i class="bx bx-error-circle"></i>
+        <span>{{ produitsStockFaibles.length }} article(s) en stock faible ou épuisé</span>
+      </div>
+
+      <div class="product-grid">
+        <div *ngIf="chargement" class="catalog-state"><span class="spinner-border"></span> Chargement du catalogue…</div>
+        <div *ngIf="!chargement && !produitsFiltres.length" class="catalog-state">
+          <i class="bx bx-search-alt"></i><span>Aucun article dans cette sélection.</span>
+        </div>
+        <button *ngFor="let produit of produitsFiltres" type="button" class="product-card"
+                [class.product-unavailable]="estEpuise(produit)" [disabled]="estEpuise(produit)"
+                (click)="ajouter(produit)" [attr.aria-label]="'Ajouter ' + produit.designation + ' au panier'">
+          <div class="product-photo">
+            <img [src]="imageProduit(produit)" [alt]="produit.designation" loading="lazy" />
+            <span class="product-category">{{ categorieProduit(produit) }}</span>
+            <span *ngIf="lignePanier(produit)" class="product-count">{{ afficherQuantitePanier(produit) }}</span>
+            <span *ngIf="estEpuise(produit)" class="sold-out">Épuisé</span>
+          </div>
+          <div class="product-info">
+            <strong>{{ produit.designation }}</strong>
+            <span class="product-price">{{ formatMontant(produit.prix) }} <small>/ {{ produit.uniteMesure === 'KG' ? 'kg' : 'pièce' }}</small></span>
+            <small class="product-stock" [class.stock-low]="stockFaible(produit)">
+              Stock : {{ produit.quantiteStock }} {{ produit.uniteMesure === 'KG' ? 'kg' : 'pièce(s)' }}
+            </small>
+          </div>
+          <span class="add-product" aria-hidden="true"><i class="bx bx-plus"></i></span>
+        </button>
+      </div>
+    </section>
+  </div>
+</main>
 
 <div *ngIf="recu" class="receipt-overlay" role="dialog" aria-modal="true" aria-label="Reçu de vente">
   <div class="receipt-dialog">
@@ -155,30 +201,38 @@
         <button type="button" class="btn btn-outline-secondary btn-sm" (click)="fermerRecu()">Fermer</button>
       </div>
     </div>
+    </div>
     <article class="receipt" [style.width]="largeurRecu + 'mm'">
       <header class="text-center mb-3">
-        <h5 class="mb-1">BOUCHERIE</h5>
-        <div>Reçu de vente</div>
-        <div class="fw-bold">{{ recu.numeroVente }}</div>
-        <small>{{ formaterDate(recu.dateVente) }}</small>
+        <img class="receipt-logo" src="assets/img/boucherie-la-paix-logo.svg" alt="Logo Boucherie Alliance" />
+        <h5 class="receipt-business-name mb-1">BOUCHERIE-POISSONNERIE ALLIANCE</h5>
+        <div>Cocody / Abidjan - Côte d’Ivoire</div>
+        <div>Tél : +225 07 00 00 00 00</div>
+        <div class="fw-semibold">Reçu de vente</div>
+        <hr class="my-2" />
         <div class="receipt-meta mt-2">
+          <div>Ticket N° : {{ recu.numeroVente }}</div>
+          <div>Date : {{ formaterDate(recu.dateVente) }}</div>
           <div *ngIf="recu.caissier">Caissier : {{ recu.caissier }}</div>
           <div *ngIf="recu.client">Client : {{ recu.client }}</div>
-          <div *ngIf="recu.modePaiement">Paiement : {{ recu.modePaiement }}</div>
         </div>
       </header>
       <div class="receipt-row receipt-heading"><span>Article / quantité</span><span>Montant</span></div>
       <div class="receipt-item" *ngFor="let ligne of recu.lignes">
-        <div class="fw-semibold">{{ ligne.designation }}</div>
+        <div class="receipt-item-name">{{ ligne.designation }}</div>
         <div class="receipt-row">
-          <span>{{ ligne.quantite }} {{ ligne.uniteMesure === 'KG' ? 'kg' : 'pièce(s)' }} × {{ formatMontant(ligne.prixUnitaire) }}</span>
+          <span>{{ afficherQuantiteRecu(ligne) }} × {{ formatMontant(ligne.prixUnitaire) }}</span>
           <span>{{ formatMontant(ligne.montant) }}</span>
         </div>
       </div>
+      <div class="receipt-row mt-2"><span>TOTAL ARTICLES</span><span>{{ recu.lignes.length }}</span></div>
       <div class="receipt-row receipt-total mt-2"><span>TOTAL</span><span>{{ formatMontant(recu.montantTotal) }}</span></div>
-      <div class="receipt-row mt-2"><span>Montant remis</span><span>{{ formatMontant(recu.montantRecu) }}</span></div>
+      <div class="receipt-row mt-2"><span>Montant remis par le client</span><span>{{ formatMontant(recu.montantRecu) }}</span></div>
       <div class="receipt-row fw-bold mt-1"><span>Monnaie rendue</span><span>{{ formatMontant(recu.monnaieRendue) }}</span></div>
-      <footer class="text-center mt-3">Merci de votre visite</footer>
+      <footer class="text-center mt-3">
+        <div>Merci de votre visite et à bientôt !</div>
+        <small>Les produits frais ne sont ni repris ni échangés.</small>
+      </footer>
     </article>
   </div>
 </div>

@@ -54,4 +54,5 @@ public class ProduitDto {
     public void setUniteMesure(String uniteMesure) {
         this.uniteMesure = uniteMesure;
     }
+
 }

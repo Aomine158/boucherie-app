@@ -21,15 +21,15 @@ public class ProduitRepository {
     public List<Map<String, Object>> lister() {
         return jdbcTemplate.queryForList(
                 "SELECT IdProduit, Designation, Prix, PrixAchat, QuantiteStock, UniteMesure " +
-                        "FROM dbo.Produit ORDER BY Designation",
+                        "FROM dbo.Produit WHERE EstActif = 1 ORDER BY Designation",
                 new MapSqlParameterSource());
     }
 
     public List<Map<String, Object>> rechercher(String designation, BigDecimal prixMin, BigDecimal prixMax) {
         return jdbcTemplate.queryForList(
             "SELECT IdProduit, Designation, Prix, PrixAchat, QuantiteStock, UniteMesure " +
-                "FROM dbo.Produit " +
-                "WHERE (:designation IS NULL OR Designation LIKE :designation) " +
+            "FROM dbo.Produit WHERE EstActif = 1 " +
+                "AND (:designation IS NULL OR Designation LIKE :designation) " +
                 "AND (:prixMin IS NULL OR Prix >= :prixMin) " +
                 "AND (:prixMax IS NULL OR Prix <= :prixMax) " +
                 "ORDER BY Designation",
@@ -73,7 +73,7 @@ public class ProduitRepository {
         Integer existe = jdbcTemplate.queryForObject(
                 "SELECT CASE WHEN EXISTS (" +
                         "SELECT 1 FROM dbo.Produit " +
-                        "WHERE UPPER(LTRIM(RTRIM(Designation))) = UPPER(:designation)" +
+                        "WHERE EstActif = 1 AND UPPER(LTRIM(RTRIM(Designation))) = UPPER(:designation)" +
                         ") THEN 1 ELSE 0 END",
                 new MapSqlParameterSource("designation", designation),
                 Integer.class);
@@ -84,7 +84,8 @@ public class ProduitRepository {
         return jdbcTemplate.update(
                 "UPDATE dbo.Produit SET Designation = :designation, Prix = :prix, " +
                         "UniteMesure = COALESCE(:uniteMesure, UniteMesure) " +
-                        "WHERE IdProduit = :id AND (:uniteMesure IS NULL OR UniteMesure = :uniteMesure OR QuantiteStock = 0)",
+                "WHERE IdProduit = :id AND EstActif = 1 " +
+                "AND (:uniteMesure IS NULL OR UniteMesure = :uniteMesure OR QuantiteStock = 0)",
                 new MapSqlParameterSource()
                         .addValue("id", id)
                         .addValue("designation", designation)
@@ -94,7 +95,7 @@ public class ProduitRepository {
 
     public boolean existe(int id) {
         Integer existe = jdbcTemplate.queryForObject(
-                "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.Produit WHERE IdProduit = :id) THEN 1 ELSE 0 END",
+                "SELECT CASE WHEN EXISTS (SELECT 1 FROM dbo.Produit WHERE IdProduit = :id AND EstActif = 1) THEN 1 ELSE 0 END",
                 new MapSqlParameterSource("id", id),
                 Integer.class);
         return Integer.valueOf(1).equals(existe);

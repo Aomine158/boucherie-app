@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, HostListener, OnInit, ViewChild } from '@angular/core';
 import { Produit, SEUIL_STOCK_FAIBLE } from '../../models/produit.model';
 import { LigneVenteCaisseRequest, RecuVente, VenteCaisseRequest } from '../../models/vente-caisse.model';
 import { ProduitService } from '../../services/produit.service';
@@ -17,9 +17,16 @@ interface LignePanier {
   standalone: false
 })
 export class CaisseComponent implements OnInit {
+  @ViewChild('rechercheProduits') rechercheProduits?: ElementRef<HTMLInputElement>;
+
   produits: Produit[] = [];
   panier: LignePanier[] = [];
   recherche = '';
+  categorieActive = 'Tous';
+  ligneActive = 0;
+  modePave: 'quantite' | 'paiement' = 'quantite';
+  saisiePave = '';
+  pleinEcran = false;
   largeurRecu: '58' | '80' = '80';
   montantRecu: number | null = null;
   chargement = false;
@@ -39,10 +46,22 @@ export class CaisseComponent implements OnInit {
 
   get produitsFiltres(): Produit[] {
     const recherche = this.recherche.trim().toLocaleLowerCase('fr');
-    if (!recherche) {
-      return this.produits;
-    }
-    return this.produits.filter((produit) => produit.designation.toLocaleLowerCase('fr').includes(recherche));
+    return this.produits.filter((produit) => {
+      const correspondRecherche = !recherche || produit.designation.toLocaleLowerCase('fr').includes(recherche);
+      const correspondCategorie = this.categorieActive === 'Tous'
+        || this.categorieProduit(produit) === this.categorieActive;
+      return correspondRecherche && correspondCategorie;
+    });
+  }
+
+  get categories(): string[] {
+    const disponibles = new Set(this.produits.map((produit) => this.categorieProduit(produit)));
+    return ['Tous', ...['Bœuf', 'Volaille', 'Mouton', 'Poisson', 'Porc', 'Autres']
+      .filter((categorie) => disponibles.has(categorie))];
+  }
+
+  get nombreArticlesPanier(): number {
+    return this.panier.length;
   }
 
   get total(): number {
@@ -79,10 +98,8 @@ export class CaisseComponent implements OnInit {
       if (!Number.isFinite(ligne.quantiteSaisie) || ligne.quantiteSaisie <= 0) {
         return false;
       }
-      if (ligne.uniteSaisie === 'PIECE' && !Number.isInteger(ligne.quantiteSaisie)) {
-        return false;
-      }
-      if (ligne.uniteSaisie === 'G' && !Number.isInteger(ligne.quantiteSaisie)) {
+      if ((ligne.uniteSaisie === 'PIECE' || ligne.uniteSaisie === 'G')
+          && !Number.isInteger(ligne.quantiteSaisie)) {
         return false;
       }
       const quantiteProduit = this.panier
@@ -100,10 +117,13 @@ export class CaisseComponent implements OnInit {
     }
     const existante = this.panier.find((ligne) => ligne.produit.idProduit === produit.idProduit);
     if (existante) {
+      this.ligneActive = this.panier.indexOf(existante);
       existante.quantiteSaisie = this.arrondirQuantiteSaisie(
         existante.quantiteSaisie + this.pasQuantite(existante),
         existante.uniteSaisie
       );
+      this.modePave = 'quantite';
+      this.saisiePave = '';
       return;
     }
     this.panier.push({
@@ -111,6 +131,9 @@ export class CaisseComponent implements OnInit {
       quantiteSaisie: produit.uniteMesure === 'KG' ? 0.1 : 1,
       uniteSaisie: produit.uniteMesure === 'KG' ? 'KG' : 'PIECE'
     });
+    this.ligneActive = this.panier.length - 1;
+    this.modePave = 'quantite';
+    this.saisiePave = '';
   }
 
   diminuer(produit: Produit): void {
@@ -139,10 +162,111 @@ export class CaisseComponent implements OnInit {
 
   supprimer(index: number): void {
     this.panier.splice(index, 1);
+    this.ligneActive = this.panier.length ? Math.min(index, this.panier.length - 1) : 0;
+    this.saisiePave = '';
+  }
+
+  activerLigne(index: number): void {
+    this.ligneActive = index;
+    this.modePave = 'quantite';
+    this.saisiePave = '';
+  }
+
+  saisirPave(valeur: string): void {
+    if (valeur === 'effacer') {
+      this.saisiePave = '';
+    } else if (valeur === 'retour') {
+      this.saisiePave = this.saisiePave.slice(0, -1);
+    } else if (valeur === ',') {
+      if (!this.saisiePave.includes('.') && !this.saisiePave.includes(',')) {
+        this.saisiePave = this.saisiePave ? `${this.saisiePave}.` : '0.';
+      }
+    } else {
+      this.saisiePave += valeur;
+    }
+
+    const valeurSaisie = Number(this.saisiePave.replace(',', '.'));
+    if (!this.saisiePave || !Number.isFinite(valeurSaisie)) return;
+    if (this.modePave === 'paiement') {
+      this.montantRecu = valeurSaisie;
+      return;
+    }
+    const ligne = this.panier[this.ligneActive];
+    if (ligne && (ligne.uniteSaisie === 'KG' || Number.isInteger(valeurSaisie))) {
+      ligne.quantiteSaisie = valeurSaisie;
+    }
+  }
+
+  choisirModePave(mode: 'quantite' | 'paiement'): void {
+    this.modePave = mode;
+    this.saisiePave = '';
+  }
+
+  imageProduit(produit: Produit): string {
+    const categorie = this.categorieProduit(produit);
+    switch (categorie) {
+      case 'Volaille': return 'assets/img/pos/poulet.jpg';
+      case 'Poisson': return 'assets/img/pos/poisson.jpg';
+      case 'Mouton': return 'assets/img/pos/mouton.jpg';
+      case 'Porc': return 'assets/img/pos/porc.jpg';
+      default: return 'assets/img/pos/boeuf.jpg';
+    }
+  }
+
+  categorieProduit(produit: Produit): string {
+    const designation = this.normaliser(produit.designation);
+    if (/\b(poulet|volaille|dinde|dindon|didon|pintade|canard)\b/.test(designation)) return 'Volaille';
+    if (/\b(poisson|thon|tilapia|carpe|capitaine|sole|maquereau|saumon|silure)\b/.test(designation)) return 'Poisson';
+    if (/\b(mouton|agneau|brebis)\b/.test(designation)) return 'Mouton';
+    if (/\b(porc|porcin|porcinet|jambon|lard|saucisse)\b/.test(designation)) return 'Porc';
+    if (/\b(boeuf|boeufs|veau|vache|bovin)\b/.test(designation)) return 'Bœuf';
+    if (this.normaliser(produit.designation).includes('tripe')) return 'Bœuf';
+    return 'Autres';
+  }
+
+  basculerPleinEcran(): void {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().then(() => this.pleinEcran = false).catch(() => {
+        this.erreur = 'Impossible de quitter le mode plein écran dans ce navigateur.';
+      });
+      return;
+    }
+    void document.documentElement.requestFullscreen().then(() => this.pleinEcran = true).catch(() => {
+      this.erreur = 'Le mode plein écran n’est pas autorisé par le navigateur.';
+    });
+  }
+
+  @HostListener('document:fullscreenchange')
+  actualiserEtatPleinEcran(): void {
+    this.pleinEcran = Boolean(document.fullscreenElement);
+  }
+
+  @HostListener('document:keydown', ['$event'])
+  gererRaccourcis(event: KeyboardEvent): void {
+    if (event.key === 'F2') {
+      event.preventDefault();
+      this.rechercheProduits?.nativeElement.focus();
+      return;
+    }
+    if (event.key === 'F4') {
+      event.preventDefault();
+      this.choisirModePave('paiement');
+      return;
+    }
+    const cible = event.target as HTMLElement | null;
+    if (cible && ['INPUT', 'TEXTAREA', 'SELECT'].includes(cible.tagName)) return;
+    if (/^\d$/.test(event.key) || event.key === ',' || event.key === '.') {
+      event.preventDefault();
+      this.saisirPave(event.key === '.' ? ',' : event.key);
+    } else if (event.key === 'Backspace' && this.saisiePave) {
+      event.preventDefault();
+      this.saisirPave('retour');
+    }
   }
 
   quantiteBase(ligne: LignePanier): number {
-    return ligne.uniteSaisie === 'G' ? ligne.quantiteSaisie / 1000 : ligne.quantiteSaisie;
+    if (ligne.uniteSaisie === 'G') return ligne.quantiteSaisie / 1000;
+    return ligne.quantiteSaisie;
   }
 
   changerUnite(ligne: LignePanier, unite: 'KG' | 'G'): void {
@@ -160,7 +284,13 @@ export class CaisseComponent implements OnInit {
     const unite = ligne.uniteSaisie;
     const decimales = unite === 'KG' ? 3 : 0;
     const quantite = Number(ligne.quantiteSaisie.toFixed(decimales)).toLocaleString('fr-FR');
-    return `${quantite} ${unite === 'PIECE' ? 'pièce(s)' : unite.toLowerCase()}`;
+    if (unite === 'PIECE') return `${quantite} pièce(s)`;
+    return `${quantite} ${unite.toLowerCase()}`;
+  }
+
+  afficherQuantiteRecu(ligne: RecuVente['lignes'][number]): string {
+    const quantite = Number(ligne.quantite).toLocaleString('fr-FR', { maximumFractionDigits: 3 });
+    return `${quantite} ${ligne.uniteMesure === 'KG' ? 'kg' : 'pièce(s)'}`;
   }
 
   validerVente(): void {
@@ -185,8 +315,8 @@ export class CaisseComponent implements OnInit {
       }
       lignes.push({
         idProduit,
-        quantite: this.quantiteBase(ligne),
-        uniteMesure: ligne.produit.uniteMesure
+        quantite: ligne.uniteSaisie === 'G' ? this.quantiteBase(ligne) : ligne.quantiteSaisie,
+        uniteMesure: ligne.uniteSaisie === 'G' ? 'KG' : ligne.uniteSaisie
       });
     }
     const vente: VenteCaisseRequest = {
@@ -221,7 +351,10 @@ export class CaisseComponent implements OnInit {
     window.print();
   }
 
-  formatMontant(montant: number): string {
+  formatMontant(montant: number | null | undefined): string {
+    if (montant === null || montant === undefined || !Number.isFinite(montant)) {
+      return '—';
+    }
     return `${montant.toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} FCFA`;
   }
 
@@ -252,5 +385,9 @@ export class CaisseComponent implements OnInit {
 
   private arrondirQuantiteSaisie(quantite: number, unite: LignePanier['uniteSaisie']): number {
     return Number(quantite.toFixed(unite === 'KG' ? 3 : 0));
+  }
+
+  private normaliser(texte: string): string {
+    return texte.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/œ/g, 'oe').toLocaleLowerCase('fr');
   }
 }

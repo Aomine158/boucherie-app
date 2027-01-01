@@ -3,7 +3,6 @@ FONCTIONNALITES DE L'APPLICATION DE GESTION DE BOUCHERIE
 1. TABLEAU DE BORD ET RAPPORTS
 - Affichage d'un calendrier mensuel des ventes.
 - Consultation du nombre de ventes et du chiffre d'affaires par jour.
-- Courbe de l'evolution du chiffre d'affaires journalier sur le mois.
 - Consultation du detail des ventes d'une journee : numero, date, montant et articles.
 - Resume des quantites vendues au kilogramme et a la piece.
 - Impression du rapport ou enregistrement au format PDF.
@@ -58,6 +57,5 @@ FONCTIONNALITES DISPONIBLES COTE API, SANS ECRAN DEDIE DANS LE MENU ACTUEL
 - Annulation d'une vente avec restitution des quantites au stock.
 
 NOTE DE MISE EN SERVICE
-Pour enregistrer et retrouver sur les recus le montant remis par le client et la monnaie rendue,
-appliquer la migration mise a jour migration_caisse.sql sur la base de donnees avant le deploiement.
-Les ventes deja presentes sont conservees.
+Pour activer les montants de paiement sur les recus, appliquer la migration
+migration_caisse.sql sur la base de donnees avant le deploiement. Les ventes deja presentes sont conservees.

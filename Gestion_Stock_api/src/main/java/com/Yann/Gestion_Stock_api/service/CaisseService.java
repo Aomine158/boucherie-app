@@ -25,6 +25,7 @@ import java.util.Set;
 @Service
 public class CaisseService {
 	private static final BigDecimal ZERO = BigDecimal.ZERO.setScale(2);
+	private static final BigDecimal MONTANT_MAXIMUM = new BigDecimal("9999999999999999.99");
 	private static final Set<String> MODES_PAIEMENT =
 			Set.of("ESPECES", "MOBILE_MONEY", "CARTE", "VIREMENT", "AUTRE");
 
@@ -62,6 +63,7 @@ public class CaisseService {
 		}
 
 		Map<Integer, BigDecimal> quantitesParProduit = new LinkedHashMap<>();
+		Set<Integer> identifiantsProduits = new java.util.TreeSet<>();
 		for (LigneVenteCaisseRequest ligne : request.lignes()) {
 			if (ligne == null || ligne.idProduit() == null || ligne.quantite() == null
 					|| ligne.quantite().signum() <= 0
@@ -71,14 +73,23 @@ public class CaisseService {
 			if (ligne.quantite().scale() > 3) {
 				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "La quantité ne peut pas dépasser trois décimales.");
 			}
-			quantitesParProduit.merge(ligne.idProduit(), ligne.quantite(), BigDecimal::add);
+			if (!Set.of("KG", "PIECE").contains(ligne.uniteMesure())) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "L’unité demandée n’est pas valide.");
+			}
+			if ("PIECE".equals(ligne.uniteMesure())
+					&& ligne.quantite().stripTrailingZeros().scale() > 0) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+						"Une vente à la pièce nécessite une quantité entière.");
+			}
+			identifiantsProduits.add(ligne.idProduit());
 		}
 
 		Map<Integer, ProduitCaisse> produits = new LinkedHashMap<>();
-		for (Integer idProduit : quantitesParProduit.keySet().stream().sorted().toList()) {
+		for (Integer idProduit : identifiantsProduits) {
 			ProduitCaisse produit = namedJdbcTemplate.query(
 					"SELECT IdProduit, Designation, Prix, PrixAchat, QuantiteStock, UniteMesure " +
-							"FROM dbo.Produit WITH (UPDLOCK, ROWLOCK) WHERE IdProduit = :idProduit",
+							"FROM dbo.Produit WITH (UPDLOCK, ROWLOCK) " +
+							"WHERE IdProduit = :idProduit AND EstActif = 1",
 					new MapSqlParameterSource("idProduit", idProduit),
 					result -> result.next()
 							? new ProduitCaisse(
@@ -95,16 +106,17 @@ public class CaisseService {
 			if (!"KG".equals(produit.uniteMesure()) && !"PIECE".equals(produit.uniteMesure())) {
 				throw new ResponseStatusException(HttpStatus.CONFLICT, "L’unité de mesure de l’article doit être configurée.");
 			}
+			for (LigneVenteCaisseRequest ligne : request.lignes()) {
+				if (!ligne.idProduit().equals(idProduit)) {
+					continue;
+				}
+				if (!produit.uniteMesure().equals(ligne.uniteMesure())) {
+					throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+							"L’unité demandée ne correspond pas à celle de l’article.");
+				}
+				quantitesParProduit.merge(idProduit, ligne.quantite(), BigDecimal::add);
+			}
 			BigDecimal quantite = quantitesParProduit.get(idProduit);
-			if (produit.uniteMesure().equals("PIECE") && quantite.stripTrailingZeros().scale() > 0) {
-				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Un article vendu à la pièce nécessite une quantité entière.");
-			}
-			boolean uniteCoherente = request.lignes().stream()
-					.filter(ligne -> ligne.idProduit().equals(idProduit))
-					.allMatch(ligne -> produit.uniteMesure().equals(ligne.uniteMesure()));
-			if (!uniteCoherente) {
-				throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "L’unité demandée ne correspond pas à celle de l’article.");
-			}
 			if (produit.quantiteStock() == null || produit.quantiteStock().compareTo(quantite) < 0) {
 				throw new ResponseStatusException(HttpStatus.CONFLICT,
 						"Stock insuffisant pour " + produit.designation() + " (disponible : "
@@ -122,11 +134,19 @@ public class CaisseService {
 				throw new ResponseStatusException(HttpStatus.CONFLICT, "Le prix de " + produit.designation() + " n’est pas valide.");
 			}
 			BigDecimal prix = produit.prix().setScale(2, RoundingMode.HALF_UP);
+			if (prix.compareTo(MONTANT_MAXIMUM) > 0) {
+				throw new ResponseStatusException(HttpStatus.CONFLICT,
+						"Le prix calculé pour " + produit.designation() + " dépasse le montant maximal autorisé.");
+			}
 			BigDecimal montant = prix.multiply(ligne.quantite()).setScale(2, RoundingMode.HALF_UP);
 			total = total.add(montant);
+			if (montant.compareTo(MONTANT_MAXIMUM) > 0 || total.compareTo(MONTANT_MAXIMUM) > 0) {
+				throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+						"Le montant total de la vente dépasse le montant maximal autorisé.");
+			}
 			details.add(new LigneRecuDto(
 					produit.idProduit(), produit.designation(), ligne.quantite(),
-					produit.uniteMesure(), prix, montant));
+					ligne.uniteMesure(), prix, montant));
 		}
 		total = total.setScale(2, RoundingMode.HALF_UP);
 		montantRecu = montantRecu.setScale(2, RoundingMode.UNNECESSARY);
@@ -288,8 +308,8 @@ public class CaisseService {
 				"V-" + String.format("%08d", idVente),
 				entete.dateVente(),
 				entete.montantTotal().setScale(2, RoundingMode.HALF_UP),
-				entete.montantRecu().setScale(2, RoundingMode.HALF_UP),
-				entete.monnaieRendue().setScale(2, RoundingMode.HALF_UP),
+				entete.montantRecu() == null ? null : entete.montantRecu().setScale(2, RoundingMode.HALF_UP),
+				entete.monnaieRendue() == null ? null : entete.monnaieRendue().setScale(2, RoundingMode.HALF_UP),
 				entete.caissier(),
 				entete.client(),
 				entete.modePaiement(),

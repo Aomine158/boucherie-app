@@ -37,7 +37,8 @@ public class StockRepository {
 		String indiceVerrou = verrouiller ? " WITH (UPDLOCK, ROWLOCK)" : "";
 		List<ProduitStock> produits = jdbcTemplate.query(
 				"SELECT IdProduit, Designation, QuantiteStock, UniteMesure, PrixAchat " +
-						"FROM dbo.Produit" + indiceVerrou + " WHERE IdProduit IN (:identifiants) ORDER BY IdProduit",
+						"FROM dbo.Produit" + indiceVerrou +
+						" WHERE EstActif = 1 AND IdProduit IN (:identifiants) ORDER BY IdProduit",
 				new MapSqlParameterSource("identifiants", new TreeSet<>(identifiants)),
 				(result, rowNum) -> new ProduitStock(
 						result.getInt("IdProduit"),

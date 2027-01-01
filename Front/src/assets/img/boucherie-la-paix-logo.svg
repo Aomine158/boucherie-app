@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 248 64" role="img">
+  <circle cx="32" cy="32" r="29" fill="#8b2c2c"/>
+  <path d="M16 28 20 17h24l4 11v19H16V28Z" fill="#fff8ee"/>
+  <path d="M16 28h32l-3-8H19l-3 8Z" fill="#d9a441"/>
+  <path d="M16 28h32v5H16z" fill="#8b2c2c"/>
+  <path d="M21 36h8v11h-8zm14 0h8v7h-8z" fill="#8b2c2c"/>
+  <text x="72" y="27" fill="#443535" font-family="Arial, sans-serif" font-size="14" font-weight="600" letter-spacing="1.2">BOUCHERIE</text>
+  <text x="70" y="51" fill="#8b2c2c" font-family="Arial, sans-serif" font-size="23" font-weight="700" letter-spacing="1">ALLIANCE</text>
+</svg>

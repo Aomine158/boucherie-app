@@ -76,47 +76,6 @@
   color: #ff3e1d;
 }
 
-.monthly-chart {
-  padding: 1rem 1.25rem 1.25rem;
-  border-top: 1px solid #eceef1;
-}
-
-.revenue-chart {
-  display: block;
-  width: 100%;
-  overflow: visible;
-}
-
-.chart-grid line {
-  stroke: #e8eaf0;
-  stroke-dasharray: 3 4;
-  stroke-width: 1;
-}
-
-.chart-grid text,
-.chart-day-label {
-  fill: #697a8d;
-  font-size: 11px;
-}
-
-.chart-line {
-  fill: none;
-  stroke: #696cff;
-  stroke-linecap: round;
-  stroke-linejoin: round;
-  stroke-width: 3;
-}
-
-.chart-point {
-  fill: #fff;
-  stroke: #696cff;
-  stroke-width: 2;
-}
-
-.chart-point-active {
-  fill: #696cff;
-}
-
 .sale-card {
   padding: 1rem 0;
   border-bottom: 1px solid #eceef1;
@@ -227,15 +186,6 @@
   .calendar-amount,
   .calendar-cancelled {
     font-size: 0.58rem;
-  }
-
-  .monthly-chart {
-    padding: 0.75rem;
-  }
-
-  .chart-grid text,
-  .chart-day-label {
-    font-size: 10px;
   }
 
   .sale-card-header,

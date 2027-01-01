@@ -252,7 +252,10 @@ export class CrudComponent implements OnInit, OnDestroy {
 
   supprimer(ligne: Ligne): void {
     const id = ligne[this.config.idKey];
-    if (!confirm('Supprimer l’élément n°' + id + ' ?')) {
+    const confirmation = this.config.key === 'produits'
+      ? 'Retirer ce produit du catalogue ? Les ventes et les mouvements de stock historiques seront conservés.'
+      : 'Supprimer l’élément n°' + id + ' ?';
+    if (!confirm(confirmation)) {
       return;
     }
     this.service.supprimer(id).subscribe({

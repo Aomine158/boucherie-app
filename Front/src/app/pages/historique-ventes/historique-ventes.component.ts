@@ -136,7 +136,10 @@ export class HistoriqueVentesComponent implements OnInit {
   }
 
   formatMontant(montant: number | null | undefined): string {
-    return `${Number(montant ?? 0).toLocaleString('fr-FR', {
+    if (montant === null || montant === undefined || !Number.isFinite(montant)) {
+      return '—';
+    }
+    return `${montant.toLocaleString('fr-FR', {
       minimumFractionDigits: 0,
       maximumFractionDigits: 2
     })} FCFA`;

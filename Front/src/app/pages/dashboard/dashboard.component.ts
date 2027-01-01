@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import {
+  LigneVenteRapport,
   JourCalendrier,
   RapportJournalier
 } from '../../models/rapport-journalier.model';
@@ -9,20 +10,6 @@ interface CelluleCalendrier {
   date: string;
   jour: number;
   donnees?: JourCalendrier;
-}
-
-interface PointGraphique {
-  date: string;
-  jour: number;
-  x: number;
-  y: number;
-  chiffreAffaires: number;
-  afficherJour: boolean;
-}
-
-interface GraduationGraphique {
-  valeur: number;
-  y: number;
 }
 
 @Component({
@@ -42,20 +29,12 @@ export class DashboardComponent implements OnInit {
   dateSelectionnee = this.dateIso(new Date());
   cellules: Array<CelluleCalendrier | null> = [];
   rapport: RapportJournalier | null = null;
-  pointsGraphique: PointGraphique[] = [];
-  graduationsGraphique: GraduationGraphique[] = [];
-  cheminGraphique = '';
-  zoneGraphique = '';
 
   chargementCalendrier = false;
   chargementRapport = false;
   erreur = '';
   private calendrierRequestId = 0;
   private rapportRequestId = 0;
-  private readonly graphiqueXDebut = 76;
-  private readonly graphiqueXFin = 748;
-  private readonly graphiqueYHaut = 18;
-  private readonly graphiqueYBas = 244;
 
   constructor(
     private rapportService: RapportService,
@@ -64,10 +43,6 @@ export class DashboardComponent implements OnInit {
 
   ngOnInit(): void {
     this.chargerCalendrier();
-  }
-
-  get libelleMois(): string {
-    return `${this.moisNoms[this.mois - 1]} ${this.annee}`;
   }
 
   get meilleurArticleKg() {
@@ -84,6 +59,11 @@ export class DashboardComponent implements OnInit {
 
   get articlesPieces() {
     return this.rapport?.quantitesParArticle.filter((article) => article.designation && article.uniteMesure === 'PIECE') ?? [];
+  }
+
+  afficherQuantiteVente(ligne: LigneVenteRapport): string {
+    const quantite = this.formatQuantite(ligne.quantite);
+    return `${quantite} ${this.uniteLibelle(ligne.uniteMesure)}`;
   }
 
   moisPrecedent(): void {
@@ -129,10 +109,6 @@ export class DashboardComponent implements OnInit {
     return `${Number(montant ?? 0).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 2 })} FCFA`;
   }
 
-  formatMontantAxe(montant: number): string {
-    return new Intl.NumberFormat('fr-FR', { notation: 'compact', maximumFractionDigits: 1 }).format(montant);
-  }
-
   formatQuantite(quantite: number | null | undefined): string {
     return Number(quantite ?? 0).toLocaleString('fr-FR', { minimumFractionDigits: 0, maximumFractionDigits: 3 });
   }
@@ -171,10 +147,6 @@ export class DashboardComponent implements OnInit {
   private chargerCalendrier(): void {
     this.chargementCalendrier = true;
     this.erreur = '';
-    this.pointsGraphique = [];
-    this.graduationsGraphique = [];
-    this.cheminGraphique = '';
-    this.zoneGraphique = '';
     const requete = ++this.calendrierRequestId;
     this.rapportService.calendrier(this.annee, this.mois).subscribe({
       next: (jours) => {
@@ -225,41 +197,6 @@ export class DashboardComponent implements OnInit {
         return { date, jour: index + 1, donnees: parDate.get(date) };
       })
     ];
-    this.construireGraphique(jours);
-  }
-
-  private construireGraphique(jours: JourCalendrier[]): void {
-    const montantMax = Math.max(0, ...jours.map((jour) => Number(jour.chiffreAffaires) || 0));
-    const pasBrut = montantMax > 0 ? montantMax / 4 : 250;
-    const ordre = Math.pow(10, Math.floor(Math.log10(pasBrut)));
-    const pas = Math.ceil(pasBrut / ordre) * ordre;
-    const maximum = pas * 4;
-    const hauteur = this.graphiqueYBas - this.graphiqueYHaut;
-    const largeur = this.graphiqueXFin - this.graphiqueXDebut;
-
-    this.graduationsGraphique = Array.from({ length: 5 }, (_, index) => ({
-      valeur: maximum * index / 4,
-      y: this.graphiqueYBas - hauteur * index / 4
-    }));
-    this.pointsGraphique = jours.map((jour, index) => ({
-      date: jour.date,
-      jour: index + 1,
-      x: this.graphiqueXDebut + (jours.length > 1 ? largeur * index / (jours.length - 1) : largeur / 2),
-      y: this.graphiqueYBas - hauteur * (Number(jour.chiffreAffaires) || 0) / maximum,
-      chiffreAffaires: Number(jour.chiffreAffaires) || 0,
-      afficherJour: index === 0 || (index + 1) % 5 === 0 || index === jours.length - 1
-    }));
-
-    this.cheminGraphique = this.pointsGraphique
-      .map((point, index) => `${index === 0 ? 'M' : 'L'} ${point.x} ${point.y}`)
-      .join(' ');
-    if (this.pointsGraphique.length > 0) {
-      const premier = this.pointsGraphique[0];
-      const dernier = this.pointsGraphique[this.pointsGraphique.length - 1];
-      this.zoneGraphique = `${this.cheminGraphique} L ${dernier.x} ${this.graphiqueYBas} L ${premier.x} ${this.graphiqueYBas} Z`;
-    } else {
-      this.zoneGraphique = '';
-    }
   }
 
   private dateIso(date: Date): string {

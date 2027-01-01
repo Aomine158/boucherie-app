@@ -120,6 +120,18 @@ class CaisseServiceTests {
 
 	@Test
 	@Transactional
+	void refuseLesNouvellesVentesAuCarton() {
+		ResponseStatusException erreur = assertThrows(
+				ResponseStatusException.class,
+				() -> caisseService.enregistrer(new VenteCaisseRequest(List.of(
+						new LigneVenteCaisseRequest(1, BigDecimal.ONE, "CARTON")),
+						null, null, null, BigDecimal.ZERO)));
+
+		assertEquals(400, erreur.getStatusCode().value());
+	}
+
+	@Test
+	@Transactional
 	void annuleUneVenteUneSeuleFoisEtRestaureLeStock() {
 		Integer idProduit = jdbcTemplate.queryForObject(
 				"SELECT TOP 1 IdProduit FROM dbo.Produit ORDER BY IdProduit",

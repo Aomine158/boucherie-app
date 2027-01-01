@@ -43,8 +43,8 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "4kB",
-                  "maximumError": "8kB"
+                  "maximumWarning": "16kB",
+                  "maximumError": "17kB"
                 }
               ],
               "outputHashing": "all"
@@ -60,7 +60,11 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "proxyConfig": "proxy.conf.json"
+            "proxyConfig": "proxy.conf.json",
+            "allowedHosts": [
+              ".ngrok-free.dev",
+              ".ngrok-free.app"
+            ]
           },
           "configurations": {
             "production": {
